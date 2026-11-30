@@ -24,7 +24,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Name: "launchapp"; Description: "Start the simulator when setup finishes"; Flags: checkedonce
 
 [Files]
-Source: "..\*"; DestDir: "{app}"; Excludes: ".git\*,work\*,.venv\*,.local-app\*,diagnostics\*,backups\*,backup_*\*,node_modules\*,dist\*,models\*.pt,models\*.onnx,assets\models\*.glb,assets\basis\*.js,assets\basis\*.wasm"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\*"; DestDir: "{app}"; Excludes: ".git\*,work\*,.venv\*,.local-app\*,diagnostics\*,backups\*,backup_*\*,node_modules\*,dist\*,*.pt,*.onnx,*.glb,*.pyc,*.pyd,assets\basis\*.js,assets\basis\*.wasm"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\VisDrone 3D Simulator\Start simulator"; Filename: "{app}\START_LOCAL_APP.bat"; WorkingDir: "{app}"
