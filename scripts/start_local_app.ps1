@@ -50,10 +50,6 @@ try {
   Write-Step 'محاكي الدرون · تشغيل محلي'
   if (-not (Test-Path $venvPython)) {
     $pythonLauncher = Get-Command py.exe -ErrorAction SilentlyContinue
-    if ($pythonLauncher) {
-      & $pythonLauncher.Source -3.11 --version *> $null
-      if ($LASTEXITCODE -ne 0) { $pythonLauncher = $null }
-    }
     if (-not $pythonLauncher) {
       $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
       if (-not $winget) { throw 'لم أجد Python أو winget. ثبّت Python 3.11 من python.org ثم شغّل الملف مرة أخرى.' }
@@ -68,6 +64,14 @@ try {
       }
     }
     if (-not $pythonLauncher) { throw 'اكتمل تثبيت Python لكن الأمر py غير ظاهر. أعد تشغيل الملف.' }
+    & $pythonLauncher.Source -3.11 --version *> $null
+    if ($LASTEXITCODE -ne 0) {
+      Write-Step 'تنزيل بيئة Python 3.11 المطلوبة…'
+      & $pythonLauncher.Source install 3.11
+      if ($LASTEXITCODE -ne 0) { throw 'تعذر تنزيل بيئة Python 3.11. تحقق من اتصال الإنترنت ثم أعد التشغيل.' }
+    }
+    & $pythonLauncher.Source -3.11 --version *> $null
+    if ($LASTEXITCODE -ne 0) { throw 'لم يتم العثور على Python 3.11 بعد التثبيت.' }
     Write-Step 'إنشاء بيئة التطبيق…'
     & $pythonLauncher.Source -3.11 -m venv (Join-Path $root '.venv')
     if ($LASTEXITCODE -ne 0) { throw 'تعذر إنشاء بيئة Python 3.11.' }
