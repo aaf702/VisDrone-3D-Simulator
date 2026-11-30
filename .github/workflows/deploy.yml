@@ -31,8 +31,11 @@ jobs:
           $parseErrors = $null
           [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/run_visdrone.ps1'), [ref]$tokens, [ref]$parseErrors) | Out-Null
           if ($parseErrors.Count -gt 0) {
-            $parseErrors | ForEach-Object { Write-Error $_.ToString() }
-            throw 'scripts/run_visdrone.ps1 has PowerShell 5.1 parse errors.'
+            foreach ($parseError in $parseErrors) {
+              Write-Host ("Parse error at line {0}, column {1}: {2}" -f $parseError.Extent.StartLineNumber, $parseError.Extent.StartColumnNumber, $parseError.Message)
+              Write-Host $parseError.Extent.Text
+            }
+            throw ("scripts/run_visdrone.ps1 has {0} PowerShell 5.1 parse error(s)." -f $parseErrors.Count)
           }
           Write-Host 'Startup script passed Windows PowerShell 5.1 parsing.'
       - name: Build VisDrone3D.exe
