@@ -125,6 +125,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -143,6 +144,24 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+      - name: Wait for GitHub Pages artifact registration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          artifact_id=""
+          for attempt in $(seq 1 20); do
+            artifact_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '.artifacts[]? | select(.name == "github-pages" and .expired == false) | .id' 2>/dev/null | head -n 1 || true)"
+            if [[ -n "$artifact_id" ]]; then
+              echo "GitHub Pages artifact is visible to the deployment API (ID: $artifact_id)."
+              exit 0
+            fi
+            echo "Waiting for GitHub to register the Pages artifact (attempt $attempt/20)..."
+            sleep 2
+          done
+          echo "::error::GitHub Pages artifact was uploaded but did not become visible to the deployment API."
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '.artifacts[]? | {name, id, expired, created_at}' || true
+          exit 1
       - name: Deploy simulator
         id: deployment
         uses: actions/deploy-pages@v4
