@@ -180,6 +180,7 @@ let actorAccumulator=0;
 let lastWorldRender=0,lastCameraRender=0;
 const ACTOR_UPDATE_STEP=1/30;
 const WORLD_RENDER_INTERVAL=1000/24;
+const WORLD_RENDER_INTERVAL_DURING_INFERENCE=1000/18;
 // Keep the camera preview close to the inference capture rate while reserving
 // GPU time for the external world view.
 const CAMERA_RENDER_INTERVAL=1000/18;
@@ -202,7 +203,8 @@ function animate(now){
     orbit.target.copy(drone.position);
   }
   orbit.update();
-  if(now-lastWorldRender>=WORLD_RENDER_INTERVAL){
+  const worldRenderInterval=inferenceClient.isEnabled()?WORLD_RENDER_INTERVAL_DURING_INFERENCE:WORLD_RENDER_INTERVAL;
+  if(now-lastWorldRender>=worldRenderInterval){
     worldRenderer.render(scene,worldCamera);
     perfWorldRenders+=1;
     lastWorldRender=now;
