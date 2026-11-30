@@ -24,6 +24,17 @@ jobs:
         with:
           python-version: '3.11'
           cache: pip
+      - name: Validate startup script with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/run_visdrone.ps1'), [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.ToString() }
+            throw 'scripts/run_visdrone.ps1 has PowerShell 5.1 parse errors.'
+          }
+          Write-Host 'Startup script passed Windows PowerShell 5.1 parsing.'
       - name: Build VisDrone3D.exe
         shell: pwsh
         run: |
