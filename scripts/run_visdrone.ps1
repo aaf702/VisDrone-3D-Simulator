@@ -36,11 +36,46 @@ try {
   if (-not (Test-Path $requirements)) { Fail 'ملف requirements-local.txt غير موجود. تأكد أنك داخل مجلد المشروع الصحيح.' }
   if (-not (Test-Path $python)) {
     $py = Get-Command py.exe -ErrorAction SilentlyContinue
-    if (-not $py) { Fail 'Python Launcher غير موجود. ثبّت Python 3.11 مع خيار Python Launcher ثم أعد التشغيل.' }
-    & $py.Source -3.11 --version
-    if ($LASTEXITCODE -ne 0) { Fail 'Python 3.11 غير مثبت. ثبّت Python 3.11 ثم أعد التشغيل.' }
-    Step 'Creating Python 3.11 environment'
-    & $py.Source -3.11 -m venv $venv
+    if (-not $py) {
+      $pythonCmd = Get-Command python.exe -ErrorAction SilentlyContinue
+      if (-not $pythonCmd) {
+        $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
+        if (-not $winget) { Fail 'Python 3.11 غير موجود وWindows Package Manager (winget) غير متاح. ثبّت Python 3.11 مرة واحدة ثم أعد التشغيل.' }
+        Step 'Installing Python 3.11 for the current Windows user'
+        & $winget.Source install --id Python.Python.3.11 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
+        if ($LASTEXITCODE -ne 0) { Fail 'تعذر تثبيت Python تلقائيًا عبر winget. ثبّت Python 3.11 ثم أعد التشغيل.' }
+        $pythonCmd = Get-Command python.exe -ErrorAction SilentlyContinue
+        if (-not $pythonCmd) {
+          foreach ($candidate in @(
+            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+            (Join-Path $env:ProgramFiles 'Python311\python.exe')
+          )) {
+            if (Test-Path $candidate) { $pythonCmd = [PSCustomObject]@{ Source = $candidate }; break }
+          }
+        }
+      }
+      if ($pythonCmd) {
+        & $pythonCmd.Source --version
+        if ($LASTEXITCODE -ne 0) { Fail 'Python موجود لكن لا يمكن تشغيله.' }
+        $version = & $pythonCmd.Source -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+        if ($version -ne '3.11') { Fail 'المشغّل يتطلب Python 3.11. ثبّت Python 3.11 ثم أعد التشغيل.' }
+        Step 'Creating Python 3.11 environment'
+        & $pythonCmd.Source -m venv $venv
+      } elseif ($py) {
+        & $py.Source -3.11 --version
+        if ($LASTEXITCODE -ne 0) { Fail 'Python 3.11 غير مثبت. ثبّت Python 3.11 ثم أعد التشغيل.' }
+        Step 'Creating Python 3.11 environment'
+        & $py.Source -3.11 -m venv $venv
+      } else {
+        Fail 'لم أتمكن من العثور على Python بعد التثبيت. أعد تشغيل Windows ثم حاول مرة أخرى.'
+      }
+    } else {
+      & $py.Source -3.11 --version
+      if ($LASTEXITCODE -ne 0) { Fail 'Python 3.11 غير مثبت. ثبّت Python 3.11 ثم أعد التشغيل.' }
+      Step 'Creating Python 3.11 environment'
+      & $py.Source -3.11 -m venv $venv
+    }
     if ($LASTEXITCODE -ne 0) { Fail 'فشل إنشاء بيئة Python.' }
   }
   Step 'Checking model weights'
