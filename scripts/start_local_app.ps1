@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $stateDir = Join-Path $root '.local-app'
 $venvPython = Join-Path $root '.venv\Scripts\python.exe'
@@ -50,6 +50,10 @@ try {
   Write-Step 'محاكي الدرون · تشغيل محلي'
   if (-not (Test-Path $venvPython)) {
     $pythonLauncher = Get-Command py.exe -ErrorAction SilentlyContinue
+    if ($pythonLauncher) {
+      & $pythonLauncher.Source -3.11 --version *> $null
+      if ($LASTEXITCODE -ne 0) { $pythonLauncher = $null }
+    }
     if (-not $pythonLauncher) {
       $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
       if (-not $winget) { throw 'لم أجد Python أو winget. ثبّت Python 3.11 من python.org ثم شغّل الملف مرة أخرى.' }
@@ -57,6 +61,11 @@ try {
       & $winget.Source install --id Python.Python.3.11 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
       if ($LASTEXITCODE -ne 0) { throw 'تعذر تثبيت Python تلقائيًا. ثبّت Python 3.11 ثم أعد التشغيل.' }
       $pythonLauncher = Get-Command py.exe -ErrorAction SilentlyContinue
+      if (-not $pythonLauncher) {
+        foreach ($candidate in @((Join-Path $env:LOCALAPPDATA 'Programs\Python\Launcher\py.exe'), (Join-Path $env:WINDIR 'py.exe'))) {
+          if (Test-Path $candidate) { $pythonLauncher = [PSCustomObject]@{ Source = $candidate }; break }
+        }
+      }
     }
     if (-not $pythonLauncher) { throw 'اكتمل تثبيت Python لكن الأمر py غير ظاهر. أعد تشغيل الملف.' }
     Write-Step 'إنشاء بيئة التطبيق…'

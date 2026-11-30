@@ -20,6 +20,7 @@ async function requireFile(relative, minBytes = 1) {
 await requireFile('index.html');
 await requireFile('js/browserYolo.js');
 await requireFile('models/best.onnx', 1_000_000);
+await requireFile('downloads/VisDrone3D-Setup.exe', 10_000);
 if (references.length !== 9 || new Set(references).size !== 9) {
   throw new Error(`Expected nine unique GLB references; found ${new Set(references).size}`);
 }
