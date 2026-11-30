@@ -36,23 +36,29 @@
 | `docs/` | دليل عربي ومصادر الأصول وسجل المراحل القديمة |
 | `START_*.bat` | تشغيل الخادم والواجهة على Windows عند التطوير المحلي |
 
-## التشغيل المحلي الاختياري
+## تطبيق Windows Desktop
 
-لتشغيل النسخة المحلية مباشرة من مجلد المشروع على Windows، شغّل **RUN_VISDRONE.bat**. يجهّز Python 3.11 والبيئة والمكتبات، ويتحقق من أوزان `best.pt` ومجسمات المدينة، ثم يشغّل خادم YOLO + ByteTrack + IBVS وواجهة Three.js ويفتح المتصفح. في أول تشغيل يلزم اتصال إنترنت لتنزيل المتطلبات والملفات الناقصة. شغّل **STOP_VISDRONE.bat** لإيقاف الخادمين. تُحفظ سجلات التشغيل في `.visdrone-runtime`.
+يمكن تنزيل مثبّت التطبيق الرسومي من:
 
-يفحص المشغّل توفر CUDA عبر PyTorch، ويحاول تثبيت إصدار PyTorch الرسمي الداعم لـ CUDA عند وجود NVIDIA، ثم يختار GPU إذا أصبح متاحًا وإلا يستخدم CPU. يبقى إدخال YOLO على `512` وإعداد ByteTrack الحالي دون تغيير. لا يمكن ضمان تسارع GPU إلا بعد نجاح فحص CUDA على جهاز Windows نفسه.
+[تحميل VisDrone 3D Setup.exe](https://aaf702.github.io/VisDrone-3D-Simulator/downloads/VisDrone3D-Setup.exe)
 
-إذا لم يكن Python 3.11 موجودًا، يحاول المشغّل تثبيته لمستخدم Windows الحالي عبر Windows Package Manager. لا تُرفع الأوزان إلى هذا المستودع ولا تُغيّر في المستودع الآخر.
+بعد التثبيت افتح **VisDrone 3D Simulator** من اختصار سطح المكتب. تحتوي لوحة التحكم على Start Simulation وStop Simulation وOpen Simulator وحالة Backend وYOLO وByteTrack وIBVS واسم جهاز المعالجة وسجل التشغيل.
 
+في أول تشغيل، إذا لم يكن Python 3.11 موجودًا، يحاول التطبيق تثبيته لمستخدم Windows الحالي باستخدام Windows Package Manager (winget). يلزم اتصال إنترنت أول مرة لتنزيل Python عند الحاجة، ومكتبات PyTorch/Ultralytics، وأوزان `models/best.pt` ومجسمات GLB الناقصة. بعد اكتمال التجهيز تبقى الملفات محلية ويكون التشغيل اللاحق أسرع ولا يعيد تنزيل الملفات الصحيحة.
 
-لتطوير المشروع أو تجربة خادم Python:
+يستخدم التطبيق خادم Python المحلي الموجود في المشروع، مع YOLO11s وByteTrack وIBVS كما هي. إدخال YOLO ثابت عند `512` وإعداد ByteTrack من `configs/bytetrack_custom.yaml`. يحاول المشغّل تفعيل CUDA عند وجود NVIDIA وتعريف متوافق، وإلا يستخدم CPU. لا يمكن ضمان GPU قبل فحصه على جهاز Windows الفعلي.
+
+### بناء نسخة Desktop من المصدر
+
+على Windows مع Python 3.11 أو أحدث:
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File .\desktop\build_windows.ps1
 ```
 
-بعد تجهيز بيئة Python، شغّل `START_FRONTEND_WINDOWS.bat` و`START_BACKEND_WINDOWS.bat`. النموذج `models/best.pt` اختياري لهذا المسار، وملفات الأوزان مستثناة من Git. أما نسخة Pages فتحول أوزان النموذج الموجودة بالمستودع العام الثاني إلى ONNX أثناء البناء، ثم يشغّل المتصفح النموذج مباشرة.
+ينتج `desktop\dist\VisDrone3D\VisDrone3D.exe`. تُبنى الواجهة بنمط onedir لتفادي تجميع مكتبات PyTorch/CUDA داخل EXE واحد ضخم. ملف التثبيت الرسمي يضيف هذا التطبيق إلى ملفات المشروع ويُنشئ اختصار سطح المكتب.
+
+للتشغيل التطويري دون واجهة Desktop، شغّل `RUN_VISDRONE.bat` ثم `STOP_VISDRONE.bat`. تحفظ سجلات التشغيل في `.visdrone-runtime`.
 
 ## نشر نسخة الموقع
 
