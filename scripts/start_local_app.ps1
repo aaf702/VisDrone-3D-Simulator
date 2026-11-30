@@ -3,6 +3,9 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $stateDir = Join-Path $root '.local-app'
 $venvPython = Join-Path $root '.venv\Scripts\python.exe'
 $modelPath = Join-Path $root 'models\best.pt'
+$modelSize = 19207258
+$modelGitBlobSha1 = 'de625ddd2d8a53889ee35ccd4c69486475bbf30b'
+$modelSource = 'https://raw.githubusercontent.com/aaf702/VisDrone-Object-Detection-Tracking/a9a9cfe3684ec94a37a538c0c99bb2e043658788/best.pt'
 $frontendUrl = 'http://127.0.0.1:8080/'
 $backendHealthUrl = 'http://127.0.0.1:8000/health'
 
@@ -10,6 +13,15 @@ function Write-Step([string]$message) { Write-Host "`n$message" -ForegroundColor
 function Test-PortFree([int]$port) {
   $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
   try { $listener.Start(); return $true } catch { return $false } finally { $listener.Stop() }
+}
+function Get-GitBlobSha1([string]$path) {
+  $data = [System.IO.File]::ReadAllBytes($path)
+  $header = [System.Text.Encoding]::ASCII.GetBytes("blob $($data.Length)`0")
+  $blob = [byte[]]::new($header.Length + $data.Length)
+  [System.Buffer]::BlockCopy($header, 0, $blob, 0, $header.Length)
+  [System.Buffer]::BlockCopy($data, 0, $blob, $header.Length, $data.Length)
+  $sha = [System.Security.Cryptography.SHA1]::Create()
+  try { return ([System.BitConverter]::ToString($sha.ComputeHash($blob))).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
 }
 function Prepare-Phase19Models {
   $modelsDir = Join-Path $root 'assets\models'
@@ -52,11 +64,18 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'تعذر إنشاء بيئة Python 3.11.' }
   }
 
-  if (-not (Test-Path $modelPath)) {
+  if (Test-Path $modelPath) {
+    if ((Get-Item $modelPath).Length -ne $modelSize -or (Get-GitBlobSha1 $modelPath) -ne $modelGitBlobSha1) {
+      throw 'وجدت أوزان best.pt مختلفة، فحافظت عليها ولم أستبدلها. انقل الملف يدويًا إذا أردت تنزيل النسخة المثبتة لهذا التطبيق.'
+    }
+  } else {
     Write-Step 'تنزيل أوزان النموذج الأصلية من المستودع المرتبط…'
     New-Item -ItemType Directory -Force -Path (Split-Path $modelPath) | Out-Null
-    Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/aaf702/VisDrone-Object-Detection-Tracking/main/best.pt' -OutFile $modelPath
-    if ((Get-Item $modelPath).Length -lt 1000000) { Remove-Item -LiteralPath $modelPath -Force; throw 'ملف النموذج الذي وصل غير مكتمل.' }
+    Invoke-WebRequest -Uri $modelSource -OutFile $modelPath
+    if ((Get-Item $modelPath).Length -ne $modelSize -or (Get-GitBlobSha1 $modelPath) -ne $modelGitBlobSha1) {
+      Remove-Item -LiteralPath $modelPath -Force -ErrorAction SilentlyContinue
+      throw 'لم تتطابق أوزان النموذج المنزّلة مع النسخة الأصلية المثبتة.'
+    }
   }
   Prepare-Phase19Models
 
