@@ -27,6 +27,11 @@ export function createInferenceClient({ sourceCanvas, overlayCanvas, onAutoModeC
   let latestIBVS = null;
   let latestTargetMemory = { status: 'unselected', predicted_xyxy: null };
   let pendingWatchdog = null;
+  let browserDetector = null;
+  let browserTracks = [];
+  let nextBrowserTrackId = 1;
+  let browserIBVS = false;
+  let browserAltitude = 14;
   const captureCanvas = document.createElement('canvas');
   const captureContext = captureCanvas.getContext('2d', { alpha: false });
   const MAX_FRAME_EDGE = 640;
@@ -48,7 +53,7 @@ export function createInferenceClient({ sourceCanvas, overlayCanvas, onAutoModeC
 
   function setButton() {
     if (!startButton) return;
-    startButton.textContent = enabled ? 'إيقاف الكشف والتتبع' : 'تشغيل YOLO + ByteTrack';
+    startButton.textContent = enabled ? 'إيقاف الكشف والتتبع' : (isStaticHostedDemo ? 'تشغيل YOLO + التتبع' : 'تشغيل YOLO + ByteTrack');
     startButton.classList.toggle('active-ai', enabled);
   }
 
@@ -430,28 +435,116 @@ function handleCameraSelection(event) {
     setIBVSButton();
   }
 
-  const isStaticHostedDemo = window.location.hostname.endsWith('.github.io');
+  const isStaticHostedDemo = window.location.hostname.endsWith('.github.io') ||
+    window.location.hostname === 'rawcdn.githack.com' ||
+    window.location.hostname === 'raw.githack.com';
+
+  function emitBrowserMessage(message) {
+    if (socket?.onmessage) socket.onmessage({ data: JSON.stringify(message) });
+  }
+
+  function browserControl(raw) {
+    let message;
+    try { message = JSON.parse(raw); } catch { return; }
+    if (message.type === 'reset_tracker') {
+      browserTracks = [];
+      nextBrowserTrackId = 1;
+      selectedTrackId = null;
+      browserIBVS = false;
+      emitBrowserMessage({ type: 'tracker_reset' });
+    } else if (message.type === 'flight_telemetry') {
+      browserAltitude = Number(message.altitude_m) || browserAltitude;
+    } else if (message.type === 'select_target') {
+      selectedTrackId = Number(message.track_id);
+      emitBrowserMessage({ type: 'target_selected', track_id: selectedTrackId });
+    } else if (message.type === 'enable_ibvs') {
+      browserIBVS = selectedTrackId !== null;
+      emitBrowserMessage({ type: 'ibvs_status', enabled: browserIBVS, message: browserIBVS ? 'التحكم البصري يعمل داخل المتصفح.' : 'اختر هدفًا أولًا.' });
+    } else if (message.type === 'disable_ibvs') {
+      browserIBVS = false;
+      emitBrowserMessage({ type: 'ibvs_status', enabled: false, message: 'التحكم البصري متوقف.' });
+    }
+  }
+
+  function boxIoU(a, b) {
+    const x1 = Math.max(a[0], b[0]);
+    const y1 = Math.max(a[1], b[1]);
+    const x2 = Math.min(a[2], b[2]);
+    const y2 = Math.min(a[3], b[3]);
+    const intersection = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+    const areaA = Math.max(0, a[2] - a[0]) * Math.max(0, a[3] - a[1]);
+    const areaB = Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+    return intersection / Math.max(1, areaA + areaB - intersection);
+  }
+
+  function assignBrowserTracks(detections, now) {
+    browserTracks = browserTracks.filter(track => now - track.lastSeen < 1200);
+    const pairs = [];
+    detections.forEach((item, detectionIndex) => browserTracks.forEach((track, trackIndex) => {
+      if (item.class_id === track.classId) {
+        const overlap = boxIoU(item.xyxy, track.box);
+        if (overlap >= 0.16) pairs.push({ detectionIndex, trackIndex, overlap });
+      }
+    }));
+    pairs.sort((a, b) => b.overlap - a.overlap);
+    const usedDetections = new Set();
+    const usedTracks = new Set();
+    for (const pair of pairs) {
+      if (usedDetections.has(pair.detectionIndex) || usedTracks.has(pair.trackIndex)) continue;
+      const item = detections[pair.detectionIndex];
+      const track = browserTracks[pair.trackIndex];
+      item.track_id = track.id;
+      track.box = item.xyxy;
+      track.lastSeen = now;
+      usedDetections.add(pair.detectionIndex);
+      usedTracks.add(pair.trackIndex);
+    }
+    detections.forEach((item, index) => {
+      if (usedDetections.has(index)) return;
+      const track = { id: nextBrowserTrackId++, box: item.xyxy, classId: item.class_id, lastSeen: now };
+      browserTracks.push(track);
+      item.track_id = track.id;
+    });
+    return detections;
+  }
+
+  function browserIBVSResult(detections, width, height) {
+    const target = detections.find(item => Number(item.track_id) === selectedTrackId);
+    if (!browserIBVS || !target) {
+      return { enabled: browserIBVS, target_found: false, target_id: selectedTrackId, state: browserIBVS ? 'target_lost' : 'disabled', errors: {}, command: { forward_mps: 0, right_mps: 0, up_mps: 0 } };
+    }
+    const [x1, y1, x2, y2] = target.xyxy;
+    const x = ((x1 + x2) / 2 - width / 2) / (width / 2);
+    const y = ((y1 + y2) / 2 - height / 2) / (height / 2);
+    const scale = Math.sqrt(((x2 - x1) * (y2 - y1)) / (width * height));
+    return {
+      enabled: true, target_found: true, target_id: selectedTrackId, state: 'tracking',
+      errors: { x, y, scale, target_speed_mps: 0, desired_altitude_m: browserAltitude },
+      command: {
+        forward_mps: Math.max(-5.8, Math.min(5.8, -y * 3.45 + (0.158 - scale) * 1.05)),
+        right_mps: Math.max(-5.8, Math.min(5.8, x * 3.35)),
+        up_mps: 0
+      }
+    };
+  }
 
   function connect() {
     if (isStaticHostedDemo) {
-      connecting = false;
-      if (startButton) {
-        startButton.disabled = true;
-        startButton.title = 'يتطلب كشف YOLO خادم Python منفصلًا.';
-      }
-      if (ibvsButton) {
-        ibvsButton.disabled = true;
-        ibvsButton.title = 'يتطلب IBVS خادم Python وهدفًا متعقبًا.';
-      }
-      setStatus('المحاكي يعمل · كشف YOLO يحتاج خادم Python منفصلًا', 'offline');
-      return;
+      if (connecting || browserDetector || (socket && socket.readyState === WebSocket.OPEN)) return;
+      connecting = true;
+      setStatus('جارٍ تجهيز نموذج YOLO في المتصفح…', 'connecting');
+    } else {
+      if (connecting || (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING))) return;
+      connecting = true;
+      setStatus('جارٍ الاتصال بخادم Python…', 'connecting');
     }
-    if (connecting || (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING))) return;
-    connecting = true;
-    setStatus('جارٍ الاتصال بخادم Python…', 'connecting');
-    const host = window.location.hostname || '127.0.0.1';
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    socket = new WebSocket(`${protocol}//${host}:8000/ws/inference`);
+    if (isStaticHostedDemo) {
+      socket = { readyState: WebSocket.CONNECTING, bufferedAmount: 0, send: browserControl, close() { this.readyState = WebSocket.CLOSED; } };
+    } else {
+      const host = window.location.hostname || '127.0.0.1';
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      socket = new WebSocket(`${protocol}//${host}:8000/ws/inference`);
+    }
     socket.binaryType = 'arraybuffer';
 
     socket.onopen = () => {
@@ -465,7 +558,7 @@ function handleCameraSelection(event) {
       if (message.type === 'ready') {
         modelReady = Boolean(message.model_ready);
         if (modelReady) {
-          setStatus(`YOLO + ByteTrack جاهزان · ${message.device || 'CPU'}`, 'ready');
+          setStatus(isStaticHostedDemo ? `نموذج YOLO جاهز في المتصفح · ${message.device || 'WebGPU'}` : `YOLO + ByteTrack جاهزان · ${message.device || 'CPU'}`, 'ready');
           if (enabled) sendControl({ type: 'reset_tracker' });
         } else {
           setStatus(message.message || 'تعذر تحميل نموذج YOLO', 'error');
@@ -524,7 +617,7 @@ function handleCameraSelection(event) {
         if (latencyValue) latencyValue.textContent = `${Number(message.inference_ms || 0).toFixed(0)} ms`;
         renderList(lastDetections);
         if (message.ibvs) showIBVS(message.ibvs);
-        setStatus(`YOLO + ByteTrack يعملان · ${message.device || 'CPU'}`, 'ready');
+        setStatus(isStaticHostedDemo ? `YOLO يعمل · متعقب المتصفح · ${message.device || 'WebGPU'}` : `YOLO + ByteTrack يعملان · ${message.device || 'CPU'}`, 'ready');
       }
     };
 
@@ -551,6 +644,25 @@ function handleCameraSelection(event) {
         setStatus('الخادم غير متصل', 'offline');
       }
     };
+
+    if (isStaticHostedDemo) {
+      import('./browserYolo.js').then(({ createBrowserYoloDetector }) =>
+        createBrowserYoloDetector(text => setStatus(text, 'connecting'))
+      ).then(detector => {
+        browserDetector = detector;
+        connecting = false;
+        socket.readyState = WebSocket.OPEN;
+        socket.onopen();
+        socket.onmessage({ data: JSON.stringify({ type: 'ready', model_ready: true, device: detector.provider }) });
+        setStatus(`نموذج YOLO جاهز في المتصفح · ${detector.provider}`, 'ready');
+        const trackerLabel = document.querySelector('.ai-card .tiny-label');
+        if (trackerLabel) trackerLabel.textContent = 'YOLO11S + IOU / BROWSER';
+      }).catch(error => {
+        connecting = false;
+        socket.readyState = WebSocket.CLOSED;
+        setStatus(error.message || 'تعذر تحميل نموذج YOLO للمتصفح.', 'error');
+      });
+    }
   }
 
   function start() {
@@ -608,6 +720,28 @@ function handleCameraSelection(event) {
 
   function update(now) {
     if (!enabled || !socket || socket.readyState !== WebSocket.OPEN || !modelReady) return;
+    if (isStaticHostedDemo) {
+      if (!browserDetector || framePending || now - lastSentAt < 180) return;
+      framePending = true;
+      lastSentAt = now;
+      const startedAt = performance.now();
+      browserDetector.infer(sourceCanvas).then(detections => {
+        const width = sourceCanvas.width || 1;
+        const height = sourceCanvas.height || 1;
+        const trackedDetections = assignBrowserTracks(detections, performance.now());
+        emitBrowserMessage({
+          type: 'result', detections: trackedDetections, frame_width: width, frame_height: height,
+          detection_count: trackedDetections.length,
+          tracked_count: trackedDetections.filter(item => item.track_id !== null).length,
+          inference_ms: performance.now() - startedAt, device: browserDetector.provider,
+          selected_target_id: selectedTrackId,
+          target_memory: { status: selectedTrackId === null ? 'unselected' : 'tracking', predicted_xyxy: null },
+          ibvs: browserIBVSResult(trackedDetections, width, height)
+        });
+      }).catch(error => setStatus(`تعذر تشغيل نموذج YOLO: ${error.message}`, 'error'))
+        .finally(() => { framePending = false; });
+      return;
+    }
     // Send measured altitude independently of the image stream so Python can
     // convert apparent image motion into a rough ground-speed estimate.
     if (now - lastTelemetryAt >= 180 && socket.bufferedAmount < 500_000) {
@@ -684,6 +818,8 @@ function handleCameraSelection(event) {
       clearTimeout(reconnectTimer);
       clearTimeout(pendingWatchdog);
       if (socket && socket.readyState <= WebSocket.OPEN) socket.close();
+      browserDetector?.dispose();
     }
   };
 }
+

@@ -27,9 +27,21 @@ jobs:
         uses: actions/checkout@v6
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Set up Python for model export
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Export the public YOLO model for the browser
+        run: |
+          mkdir -p .model-build _site/models
+          curl -L --fail --retry 3 \
+            https://raw.githubusercontent.com/aaf702/VisDrone-Object-Detection-Tracking/main/best.pt \
+            -o .model-build/best.pt
+          python -m pip install --disable-pip-version-check ultralytics onnx
+          python -c "from ultralytics import YOLO; YOLO('.model-build/best.pt').export(format='onnx', imgsz=512, dynamic=False, simplify=False, opset=17, nms=True)"
+          cp .model-build/best.onnx _site/models/best.onnx
       - name: Prepare static simulator
         run: |
-          mkdir -p _site
           cp index.html _site/
           cp -R css js _site/
           touch _site/.nojekyll
@@ -40,3 +52,4 @@ jobs:
       - name: Deploy simulator
         id: deployment
         uses: actions/deploy-pages@v4
+
