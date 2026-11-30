@@ -199,7 +199,7 @@ try {
   Write-Host 'لإيقافه شغّل STOP_VISDRONE.bat'
   Write-Host "سجل التشغيل: $state"
 } catch {
-  Write-Host ("ERROR: {0}" -f $_.Exception.Message) -ForegroundColor Red
+  Write-Host ('ERROR: {0}' -f $_.Exception.Message) -ForegroundColor Red
   $stopScript = Join-Path $PSScriptRoot 'stop_visdrone.ps1'
   if (Test-Path $stopScript) {
     & $stopScript
