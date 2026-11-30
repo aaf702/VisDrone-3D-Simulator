@@ -195,7 +195,7 @@ try {
   $front.Refresh()
   if ($front.HasExited) { Fail "تعذر تشغيل الواجهة. راجع $state\frontend.err.log" }
   Start-Process $uiUrl
-  Write-Host ("\`nالمحاكي يعمل: {0}" -f $uiUrl) -ForegroundColor Green
+  Write-Host ("Simulator running: {0}" -f $uiUrl) -ForegroundColor Green
   Write-Host 'لإيقافه شغّل STOP_VISDRONE.bat'
   Write-Host "سجل التشغيل: $state"
 } catch {
