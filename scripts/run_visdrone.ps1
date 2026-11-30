@@ -1,0 +1,113 @@
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+Set-Location $root
+$state = Join-Path $root '.visdrone-runtime'
+$venv = Join-Path $root '.venv'
+$python = Join-Path $venv 'Scripts\python.exe'
+$model = Join-Path $root 'models\best.pt'
+$requirements = Join-Path $root 'requirements-local.txt'
+$requirementsStamp = Join-Path $venv 'requirements.sha256'
+$healthUrl = 'http://127.0.0.1:8000/health'
+$uiUrl = 'http://127.0.0.1:8080/'
+function Step([string]$s) { Write-Host "\`n=== $s ===" -ForegroundColor Cyan }
+function Fail([string]$s) { throw $s }
+function PortFree([int]$port) {
+  $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
+  try { $listener.Start(); return $true } catch { return $false } finally { $listener.Stop() }
+}
+function GitBlobSha([string]$path) {
+  $bytes = [IO.File]::ReadAllBytes($path)
+  $header = [Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)\`0")
+  $all = [byte[]]::new($header.Length + $bytes.Length)
+  [Buffer]::BlockCopy($header,0,$all,0,$header.Length)
+  [Buffer]::BlockCopy($bytes,0,$all,$header.Length,$bytes.Length)
+  $sha = [Security.Cryptography.SHA1]::Create()
+  try { ([BitConverter]::ToString($sha.ComputeHash($all))).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
+}
+function Start-Tracked([string]$name,[string]$exe,[string[]]$args,[string]$cwd) {
+  $out = Join-Path $state "$name.out.log"
+  $err = Join-Path $state "$name.err.log"
+  $p = Start-Process -FilePath $exe -ArgumentList $args -WorkingDirectory $cwd -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+  Set-Content -LiteralPath (Join-Path $state "$name.pid") -Value $p.Id -Encoding ascii
+  return $p
+}
+try {
+  Step 'VisDrone 3D - Local launcher'
+  if (-not (Test-Path $requirements)) { Fail 'ملف requirements-local.txt غير موجود. تأكد أنك داخل مجلد المشروع الصحيح.' }
+  if (-not (Test-Path $python)) {
+    $py = Get-Command py.exe -ErrorAction SilentlyContinue
+    if (-not $py) { Fail 'Python Launcher غير موجود. ثبّت Python 3.11 مع خيار Python Launcher ثم أعد التشغيل.' }
+    & $py.Source -3.11 --version
+    if ($LASTEXITCODE -ne 0) { Fail 'Python 3.11 غير مثبت. ثبّت Python 3.11 ثم أعد التشغيل.' }
+    Step 'Creating Python 3.11 environment'
+    & $py.Source -3.11 -m venv $venv
+    if ($LASTEXITCODE -ne 0) { Fail 'فشل إنشاء بيئة Python.' }
+  }
+  Step 'Checking model weights'
+  New-Item -ItemType Directory -Force -Path (Split-Path $model) | Out-Null
+  $expectedBytes = 19207258
+  $expectedBlob = 'de625ddd2d8a53889ee35ccd4c69486475bbf30b'
+  if (-not (Test-Path $model)) {
+    $source = 'https://raw.githubusercontent.com/aaf702/VisDrone-Object-Detection-Tracking/a9a9cfe3684ec94a37a538c0c99bb2e043658788/best.pt'
+    Invoke-WebRequest -Uri $source -OutFile $model
+  }
+  if ((Get-Item $model).Length -ne $expectedBytes -or (GitBlobSha $model) -ne $expectedBlob) {
+    Fail 'ملف models\best.pt غير مطابق للنسخة المعتمدة. لم أستبدل ملفك.'
+  }
+  Step 'Installing Python packages'
+  $reqHash = (Get-FileHash $requirements -Algorithm SHA256).Hash
+  $oldHash = if (Test-Path $requirementsStamp) { (Get-Content $requirementsStamp -Raw).Trim() } else { '' }
+  if ($reqHash -ne $oldHash) {
+    & $python -m pip install --disable-pip-version-check --upgrade pip
+    if ($LASTEXITCODE -ne 0) { Fail 'فشل تحديث pip.' }
+    & $python -m pip install --disable-pip-version-check -r $requirements
+    if ($LASTEXITCODE -ne 0) { Fail 'فشل تثبيت متطلبات المشروع. راجع اتصال الإنترنت.' }
+    Set-Content -LiteralPath $requirementsStamp -Value $reqHash -Encoding ascii
+  }
+  Step 'Detecting NVIDIA CUDA'
+  $env:YOLO_MODEL_PATH = 'models\best.pt'
+  $env:YOLO_IMGSZ = '512'
+  $env:YOLO_WARMUP = '1'
+  $env:YOLO_TRACKER_CONFIG = 'configs\bytetrack_custom.yaml'
+  $cuda = & $python -c "import torch; print('CUDA' if torch.cuda.is_available() else 'CPU')"
+  if ($LASTEXITCODE -ne 0) { Fail 'تعذر فحص PyTorch.' }
+  if (($cuda | Out-String).Trim() -eq 'CUDA') {
+    $env:YOLO_DEVICE = '0'
+    $gpuName = & $python -c "import torch; print(torch.cuda.get_device_name(0))"
+    Write-Host "NVIDIA GPU: $gpuName" -ForegroundColor Green
+  } else {
+    Remove-Item Env:YOLO_DEVICE -ErrorAction SilentlyContinue
+    Write-Host 'CUDA غير متاحة؛ سيعمل النموذج على CPU.' -ForegroundColor Yellow
+  }
+  if (-not (PortFree 8000)) { Fail 'المنفذ 8000 مشغول. أغلق نسخة المحاكي القديمة ثم أعد التشغيل.' }
+  if (-not (PortFree 8080)) { Fail 'المنفذ 8080 مشغول. أغلق خادم الواجهة القديم ثم أعد التشغيل.' }
+  New-Item -ItemType Directory -Force -Path $state | Out-Null
+  Step 'Starting YOLO + ByteTrack + IBVS backend'
+  $backend = Start-Tracked 'backend' $python @('-m','uvicorn','backend.server:app','--host','127.0.0.1','--port','8000') $root
+  $ready = $false
+  for ($i=0; $i -lt 240; $i++) {
+    Start-Sleep -Seconds 1
+    $backend.Refresh()
+    if ($backend.HasExited) { Fail "توقف السيرفر. راجع $state\backend.err.log" }
+    try {
+      $h = Invoke-RestMethod -Uri $healthUrl -TimeoutSec 2
+      if ($h.model_ready) { $ready = $true; break }
+      if ($h.message) { Fail "فشل تحميل النموذج: $($h.message)" }
+    } catch {
+      if ($_.Exception.Message -like 'فشل تحميل النموذج:*') { throw }
+    }
+  }
+  if (-not $ready) { Fail "لم يصبح النموذج جاهزًا خلال 4 دقائق. راجع سجلات $state" }
+  Step 'Starting local 3D interface'
+  $front = Start-Tracked 'frontend' $python @('-m','http.server','8080','--bind','127.0.0.1') $root
+  Start-Sleep -Seconds 1
+  $front.Refresh()
+  if ($front.HasExited) { Fail "تعذر تشغيل الواجهة. راجع $state\frontend.err.log" }
+  Start-Process $uiUrl
+  Write-Host "\`nالمحاكي يعمل: $uiUrl" -ForegroundColor Green
+  Write-Host 'لإيقافه شغّل STOP_VISDRONE.bat'
+  Write-Host "سجل التشغيل: $state"
+} catch {
+  Write-Host "\`nERROR: $($_.Exception.Message)" -ForegroundColor Red
+  exit 1
+}
