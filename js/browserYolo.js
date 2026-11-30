@@ -76,6 +76,7 @@ export async function createBrowserYoloDetector(onStatus = () => {}) {
   const labels = session.inputNames;
   const planeSize = MODEL_SIZE * MODEL_SIZE;
   const input = new Float32Array(planeSize * 3);
+  input.fill(114 / 255);
   const tensor = new ort.Tensor('float32', input, [1, 3, MODEL_SIZE, MODEL_SIZE]);
 
   // Pay one-time kernel/allocator setup during model loading, not on the first

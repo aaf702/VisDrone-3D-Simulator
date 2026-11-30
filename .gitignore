@@ -11,6 +11,7 @@ models/*
 !models/README.txt
 *.pt
 *.onnx
+assets/models/*.glb
 assets/basis/basis_transcoder.js
 assets/basis/basis_transcoder.wasm
 node_modules/
