@@ -447,6 +447,9 @@ class VisDroneApp(tk.Tk):
         webbrowser.open(SIMULATOR_URL, new=2)
 
     def on_close(self) -> None:
+        if self.starting:
+            messagebox.showinfo("Startup in progress", "Please wait for startup to finish. You can stop the simulation from this window once it is ready.")
+            return
         active = bool((self.health and self.health.get("status") == "ok") or port_is_open(8080))
         if active and not self.closing:
             if not messagebox.askyesno("Close VisDrone", "The simulation is running. Stop its local services before closing?"):
