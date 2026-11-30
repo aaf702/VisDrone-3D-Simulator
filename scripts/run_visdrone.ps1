@@ -33,7 +33,7 @@ function Start-Tracked([string]$name,[string]$exe,[string[]]$arguments,[string]$
 }
 try {
   Step 'VisDrone 3D - Local launcher'
-  if (-not (Test-Path $requirements)) { Fail 'ملف requirements-local.txt غير موجود. تأكد أنك داخل مجلد المشروع الصحيح.' }
+  if (-not (Test-Path $requirements)) { Fail 'requirements-local.txt is missing. Check the installed project folder.' }
   if (-not (Test-Path $python)) {
     $venvCreated = $false
     $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
@@ -52,10 +52,10 @@ try {
     }
     if (-not $venvCreated) {
       $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
-      if (-not $winget) { Fail 'Python 3.11 غير موجود وwinget غير متاح. ثبّت Python 3.11 مرة واحدة ثم أعد التشغيل.' }
+      if (-not $winget) { Fail 'Python 3.11 is missing and winget is unavailable. Install Python 3.11 and retry.' }
       Step 'Installing Python 3.11 for the current Windows user'
       & $winget.Source install --id Python.Python.3.11 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
-      if ($LASTEXITCODE -ne 0) { Fail 'تعذر تثبيت Python تلقائيًا عبر winget. ثبّت Python 3.11 ثم أعد التشغيل.' }
+      if ($LASTEXITCODE -ne 0) { Fail 'Automatic Python installation via winget failed. Install Python 3.11 and retry.' }
       $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
       if ($launcher) {
         Step 'Creating Python 3.11 environment'
@@ -74,7 +74,7 @@ try {
         if ($LASTEXITCODE -eq 0 -and (Test-Path $python)) { $venvCreated = $true }
       }
     }
-    if (-not $venvCreated) { Fail 'لم أتمكن من إنشاء بيئة Python 3.11. ثبّت Python 3.11 ثم أعد التشغيل.' }
+    if (-not $venvCreated) { Fail 'Could not create a Python 3.11 virtual environment. Install Python 3.11 and retry.' }
   }
   Step 'Checking model weights'
   New-Item -ItemType Directory -Force -Path (Split-Path $model) | Out-Null
@@ -87,11 +87,11 @@ try {
     $downloadedModel = $true
   }
   if ((Get-Item $model).Length -lt 1048576) {
-    Fail 'ملف models\best.pt فارغ أو غير مكتمل. تحقق من ملف الأوزان.'
+    Fail 'models\best.pt is missing or incomplete.'
   }
   if ($downloadedModel -and ((Get-Item $model).Length -ne $expectedBytes -or (GitBlobSha $model) -ne $expectedBlob)) {
     Remove-Item -LiteralPath $model -Force -ErrorAction SilentlyContinue
-    Fail 'فشل التحقق من أوزان النموذج المنزّلة من المستودع.'
+    Fail 'Downloaded model weights failed verification.'
   }
   Step 'Checking 3D model assets'
   $assetDir = Join-Path $root 'assets\models'
@@ -121,11 +121,11 @@ try {
         $hashMatches = ($downloadedHash -eq $expectedAssetHash)
         if (-not $sizeMatches) {
           Remove-Item -LiteralPath $assetPath -Force -ErrorAction SilentlyContinue
-          Fail "حجم ملف المجسم غير صحيح: $($asset.file)"
+          Fail "3D asset size mismatch: $($asset.file)"
         }
         if (-not $hashMatches) {
           Remove-Item -LiteralPath $assetPath -Force -ErrorAction SilentlyContinue
-          Fail "بصمة ملف المجسم غير صحيحة: $($asset.file)"
+          Fail "3D asset checksum mismatch: $($asset.file)"
         }
       }
     }
@@ -137,9 +137,9 @@ try {
   $oldHash = if (Test-Path $requirementsStamp) { (Get-Content $requirementsStamp -Raw).Trim() } else { '' }
   if ($reqHash -ne $oldHash) {
     & $python -m pip install --disable-pip-version-check --upgrade pip
-    if ($LASTEXITCODE -ne 0) { Fail 'فشل تحديث pip.' }
+    if ($LASTEXITCODE -ne 0) { Fail 'Failed to upgrade pip.' }
     & $python -m pip install --disable-pip-version-check -r $requirements
-    if ($LASTEXITCODE -ne 0) { Fail 'فشل تثبيت متطلبات المشروع. راجع اتصال الإنترنت.' }
+    if ($LASTEXITCODE -ne 0) { Fail 'Failed to install project requirements. Check the internet connection.' }
     Set-Content -LiteralPath $requirementsStamp -Value $reqHash -Encoding ascii
   }
   $nvidiaSmi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
@@ -161,17 +161,17 @@ try {
   $env:YOLO_WARMUP = '1'
   $env:YOLO_TRACKER_CONFIG = 'configs\bytetrack_custom.yaml'
   $cuda = & $python -c "import torch; print(torch.cuda.is_available())"
-  if ($LASTEXITCODE -ne 0) { Fail 'تعذر فحص PyTorch.' }
+  if ($LASTEXITCODE -ne 0) { Fail 'Could not check PyTorch.' }
   if (($cuda | Out-String).Trim() -eq 'True') {
     $env:YOLO_DEVICE = '0'
     $gpuName = & $python -c "import torch; print(torch.cuda.get_device_name(0))"
     Write-Host "NVIDIA GPU: $gpuName" -ForegroundColor Green
   } else {
     Remove-Item Env:YOLO_DEVICE -ErrorAction SilentlyContinue
-    Write-Host 'CUDA غير متاحة؛ سيعمل النموذج على CPU.' -ForegroundColor Yellow
+    Write-Host 'CUDA is unavailable; using CPU.' -ForegroundColor Yellow
   }
-  if (-not (PortFree 8000)) { Fail 'المنفذ 8000 مشغول. أغلق نسخة المحاكي القديمة ثم أعد التشغيل.' }
-  if (-not (PortFree 8080)) { Fail 'المنفذ 8080 مشغول. أغلق خادم الواجهة القديم ثم أعد التشغيل.' }
+  if (-not (PortFree 8000)) { Fail 'Port 8000 is busy. Close the old simulator instance and retry.' }
+  if (-not (PortFree 8080)) { Fail 'Port 8080 is busy. Close the old frontend server and retry.' }
   New-Item -ItemType Directory -Force -Path $state | Out-Null
   Step 'Starting YOLO + ByteTrack + IBVS backend'
   $backend = Start-Tracked 'backend' $python @('-m','uvicorn','backend.server:app','--host','127.0.0.1','--port','8000') $root
@@ -179,25 +179,25 @@ try {
   for ($i=0; $i -lt 240; $i++) {
     Start-Sleep -Seconds 1
     $backend.Refresh()
-    if ($backend.HasExited) { Fail "توقف السيرفر. راجع $state\backend.err.log" }
+    if ($backend.HasExited) { Fail "Backend server stopped. See $state\backend.err.log" }
     try {
       $h = Invoke-RestMethod -Uri $healthUrl -TimeoutSec 2
       if ($h.model_ready) { $ready = $true; break }
-      if ($h.message) { Fail "فشل تحميل النموذج: $($h.message)" }
+      if ($h.message) { Fail "Model loading failed: $($h.message)" }
     } catch {
-      if ($_.Exception.Message -like 'فشل تحميل النموذج:*') { throw }
+      if ($_.Exception.Message -like 'Model loading failed:*') { throw }
     }
   }
-  if (-not $ready) { Fail "لم يصبح النموذج جاهزًا خلال 4 دقائق. راجع سجلات $state" }
+  if (-not $ready) { Fail "Model did not become ready within 4 minutes. See logs in $state" }
   Step 'Starting local 3D interface'
   $front = Start-Tracked 'frontend' $python @('-m','http.server','8080','--bind','127.0.0.1') $root
   Start-Sleep -Seconds 1
   $front.Refresh()
-  if ($front.HasExited) { Fail "تعذر تشغيل الواجهة. راجع $state\frontend.err.log" }
+  if ($front.HasExited) { Fail "Frontend failed to start. See $state\frontend.err.log" }
   Start-Process $uiUrl
   Write-Host ("Simulator running: {0}" -f $uiUrl) -ForegroundColor Green
-  Write-Host 'لإيقافه شغّل STOP_VISDRONE.bat'
-  Write-Host "سجل التشغيل: $state"
+  Write-Host 'To stop the simulator, run STOP_VISDRONE.bat'
+  Write-Host "Log directory: $state"
 } catch {
   Write-Host ('ERROR: {0}' -f $_.Exception.Message) -ForegroundColor Red
   $stopScript = Join-Path $PSScriptRoot 'stop_visdrone.ps1'
