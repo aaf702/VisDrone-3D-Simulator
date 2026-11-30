@@ -1,4 +1,4 @@
-name: Build and deploy simulator to GitHub Pages
+name: Build desktop EXE and deploy simulator to GitHub Pages
 
 on:
   push:
@@ -19,6 +19,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+      - name: Set up Python for desktop EXE
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Build VisDrone3D.exe
+        shell: pwsh
+        run: |
+          python -m compileall -q desktop/visdrone_app.py
+          ./desktop/build_windows.ps1
       - name: Install Inno Setup
         run: choco install innosetup --no-progress --yes
       - name: Build Windows installer
@@ -26,8 +36,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          & $compiler '/DAppVersion=1.0.0' '/Odist' 'installer\VisDrone3D.iss'
+          & $compiler '/DAppVersion=1.1.0' '/Odist' 'installer\VisDrone3D.iss'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path 'dist\VisDrone3D-Setup.exe')) { throw 'Installer EXE was not created.' }
       - name: Store Windows installer
         uses: actions/upload-artifact@v4
         with:
@@ -35,6 +46,7 @@ jobs:
           path: dist/VisDrone3D-Setup.exe
           if-no-files-found: error
           retention-days: 1
+
   build:
     needs: windows-installer
     runs-on: ubuntu-latest
@@ -106,4 +118,3 @@ jobs:
       - name: Deploy simulator
         id: deployment
         uses: actions/deploy-pages@v4
-
