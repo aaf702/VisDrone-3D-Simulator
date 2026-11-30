@@ -158,8 +158,14 @@ def device_label() -> str:
         return "Intel GPU (OpenVINO)"
     if IS_OPENVINO_MODEL and active_device == "cpu":
         return "CPU (OpenVINO fallback)"
-    if active_device in (None, "", "cpu"):
+    if active_device in (None, ""):
+        if torch.cuda.is_available():
+            return f"NVIDIA GPU ({torch.cuda.get_device_name(0)})"
         return "CPU"
+    if active_device == "cpu":
+        return "CPU"
+    if str(active_device) == "0" and torch.cuda.is_available():
+        return f"NVIDIA GPU ({torch.cuda.get_device_name(0)})"
     return str(active_device)
 
 
