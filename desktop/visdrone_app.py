@@ -324,7 +324,7 @@ class VisDroneApp(tk.Tk):
             self.open_button.configure(state="disabled")
 
     def _refresh_log(self) -> None:
-        paths = [self.log_path, STATE_DIR / "backend.out.log", STATE_DIR / "backend.err.log", STATE_DIR / "frontend.out.log", STATE_DIR / "frontend.err.log"]
+        paths = [self.log_path, STATE_DIR / "launcher.log", STATE_DIR / "backend.out.log", STATE_DIR / "backend.err.log", STATE_DIR / "frontend.out.log", STATE_DIR / "frontend.err.log"]
         chunks: list[str] = []
         for path in paths:
             if path.is_file():
