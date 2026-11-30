@@ -47,12 +47,18 @@ try {
   New-Item -ItemType Directory -Force -Path (Split-Path $model) | Out-Null
   $expectedBytes = 19207258
   $expectedBlob = 'de625ddd2d8a53889ee35ccd4c69486475bbf30b'
+  $downloadedModel = $false
   if (-not (Test-Path $model)) {
     $source = 'https://raw.githubusercontent.com/aaf702/VisDrone-Object-Detection-Tracking/a9a9cfe3684ec94a37a538c0c99bb2e043658788/best.pt'
     Invoke-WebRequest -Uri $source -OutFile $model
+    $downloadedModel = $true
   }
-  if ((Get-Item $model).Length -ne $expectedBytes -or (GitBlobSha $model) -ne $expectedBlob) {
-    Fail 'ملف models\best.pt غير مطابق للنسخة المعتمدة. لم أستبدل ملفك.'
+  if ((Get-Item $model).Length -lt 1048576) {
+    Fail 'ملف models\best.pt فارغ أو غير مكتمل. تحقق من ملف الأوزان.'
+  }
+  if ($downloadedModel -and ((Get-Item $model).Length -ne $expectedBytes -or (GitBlobSha $model) -ne $expectedBlob)) {
+    Remove-Item -LiteralPath $model -Force -ErrorAction SilentlyContinue
+    Fail 'فشل التحقق من أوزان النموذج المنزّلة من المستودع.'
   }
   Step 'Checking 3D model assets'
   $assetDir = Join-Path $root 'assets\models'
