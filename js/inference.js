@@ -30,6 +30,9 @@ export function createInferenceClient({ sourceCanvas, overlayCanvas, onAutoModeC
   let browserDetector = null;
   let browserTracks = [];
   let nextBrowserTrackId = 1;
+  let browserRunToken = 0;
+  let lastBrowserFrameAt = 0;
+  let browserFps = 0;
   let browserIBVS = false;
   let browserAltitude = 14;
   const captureCanvas = document.createElement('canvas');
@@ -40,6 +43,8 @@ export function createInferenceClient({ sourceCanvas, overlayCanvas, onAutoModeC
   const countValue = document.getElementById('ai-count');
   const trackedValue = document.getElementById('tracked-count');
   const latencyValue = document.getElementById('ai-latency');
+  const fpsValue = document.getElementById('ai-fps');
+  const providerValue = document.getElementById('ai-provider');
   const list = document.getElementById('detections-list');
   const selectedTargetLabel = document.getElementById('selected-target');
   const ibvsButton = document.getElementById('ibvs-toggle');
@@ -122,11 +127,11 @@ export function createInferenceClient({ sourceCanvas, overlayCanvas, onAutoModeC
       return;
     }
     if (selectedTrackId === null) {
-      if (ibvsStatus) ibvsStatus.textContent = 'اختر هدفًا من قائمة ByteTrack أولًا.';
+      if (ibvsStatus) ibvsStatus.textContent = 'اختر هدفًا من قائمة الأهداف أولًا.';
       return;
     }
     if (!enabled || !modelReady) {
-      if (ibvsStatus) ibvsStatus.textContent = 'شغّل YOLO + ByteTrack أولًا.';
+      if (ibvsStatus) ibvsStatus.textContent = 'شغّل الكشف والتتبع أولًا.';
       return;
     }
     sendControl({ type: 'enable_ibvs' });
@@ -254,7 +259,7 @@ export function createInferenceClient({ sourceCanvas, overlayCanvas, onAutoModeC
 function handleCameraSelection(event) {
     event.preventDefault();
     if (!enabled || !modelReady || !socket || socket.readyState !== WebSocket.OPEN) {
-      setStatus('شغّل YOLO + ByteTrack أولًا، ثم انقر على الهدف.', 'connecting');
+      setStatus(isStaticHostedDemo ? 'شغّل الكشف والتتبع أولًا، ثم انقر على الهدف.' : 'شغّل YOLO + ByteTrack أولًا، ثم انقر على الهدف.', 'connecting');
       return;
     }
     if (!lastFrameWidth || !lastFrameHeight || !lastDetections.length) {
@@ -290,7 +295,7 @@ function handleCameraSelection(event) {
       item.track_id !== null && item.track_id !== undefined && Number.isInteger(Number(item.track_id))
     );
     if (!trackedHits.length) {
-      setStatus('تم كشف الجسم، لكن ByteTrack لم يمنحه ID بعد. جرّب النقر مجددًا بعد لحظة.', 'connecting');
+      setStatus(isStaticHostedDemo ? 'جارٍ تثبيت معرّف الهدف، جرّب النقر مجددًا.' : 'تم كشف الجسم، لكن ByteTrack لم يمنحه ID بعد. جرّب النقر مجددًا بعد لحظة.', 'connecting');
       return;
     }
 
@@ -477,16 +482,56 @@ function handleCameraSelection(event) {
     return intersection / Math.max(1, areaA + areaB - intersection);
   }
 
+  function predictBrowserTrack(track, now) {
+    const dt = Math.max(0, Math.min(1.5, (now - track.lastSeen) / 1000));
+    const [x1, y1, x2, y2] = track.box;
+    const cx = (x1 + x2) * 0.5 + track.velocity.x * dt;
+    const cy = (y1 + y2) * 0.5 + track.velocity.y * dt;
+    const width = Math.max(2, x2 - x1 + track.velocity.width * dt);
+    const height = Math.max(2, y2 - y1 + track.velocity.height * dt);
+    return [cx - width * 0.5, cy - height * 0.5, cx + width * 0.5, cy + height * 0.5];
+  }
+
+  function browserAssociationCost(detection, track, now) {
+    if (detection.class_id !== track.classId) return Infinity;
+    const predicted = predictBrowserTrack(track, now);
+    const overlap = boxIoU(detection.xyxy, predicted);
+    const d = detection.xyxy;
+    const dx = ((d[0] + d[2]) - (predicted[0] + predicted[2])) * 0.5;
+    const dy = ((d[1] + d[3]) - (predicted[1] + predicted[3])) * 0.5;
+    const scale = Math.max(8, Math.hypot(predicted[2] - predicted[0], predicted[3] - predicted[1]) * 0.5);
+    const centerDistance = Math.hypot(dx, dy) / scale;
+    if (overlap < 0.02 && centerDistance > 1.35) return Infinity;
+    const oldArea = Math.max(1, (predicted[2] - predicted[0]) * (predicted[3] - predicted[1]));
+    const newArea = Math.max(1, (d[2] - d[0]) * (d[3] - d[1]));
+    const sizePenalty = Math.min(1, Math.abs(Math.log(newArea / oldArea)) / Math.log(4));
+    const agePenalty = Math.min(0.15, Math.max(0, now - track.lastSeen) / 1200 * 0.15);
+    return 0.52 * (1 - overlap) + 0.34 * Math.min(1, centerDistance / 1.35) + 0.09 * sizePenalty + agePenalty;
+  }
+
+  function updateBrowserTrack(track, item, now) {
+    const dt = Math.max(0.04, Math.min(1.5, (now - track.lastSeen) / 1000));
+    const old = track.box;
+    const next = item.xyxy;
+    const oldCenter = { x: (old[0] + old[2]) * 0.5, y: (old[1] + old[3]) * 0.5 };
+    const nextCenter = { x: (next[0] + next[2]) * 0.5, y: (next[1] + next[3]) * 0.5 };
+    const smooth = (prior, measured) => prior * 0.55 + measured * 0.45;
+    track.velocity.x = smooth(track.velocity.x, (nextCenter.x - oldCenter.x) / dt);
+    track.velocity.y = smooth(track.velocity.y, (nextCenter.y - oldCenter.y) / dt);
+    track.velocity.width = smooth(track.velocity.width, ((next[2] - next[0]) - (old[2] - old[0])) / dt);
+    track.velocity.height = smooth(track.velocity.height, ((next[3] - next[1]) - (old[3] - old[1])) / dt);
+    track.box = next.slice();
+    track.lastSeen = now;
+  }
+
   function assignBrowserTracks(detections, now) {
-    browserTracks = browserTracks.filter(track => now - track.lastSeen < 1200);
+    browserTracks = browserTracks.filter(track => now - track.lastSeen < 1500);
     const pairs = [];
     detections.forEach((item, detectionIndex) => browserTracks.forEach((track, trackIndex) => {
-      if (item.class_id === track.classId) {
-        const overlap = boxIoU(item.xyxy, track.box);
-        if (overlap >= 0.16) pairs.push({ detectionIndex, trackIndex, overlap });
-      }
+      const cost = browserAssociationCost(item, track, now);
+      if (cost < 0.92) pairs.push({ detectionIndex, trackIndex, cost });
     }));
-    pairs.sort((a, b) => b.overlap - a.overlap);
+    pairs.sort((a, b) => a.cost - b.cost);
     const usedDetections = new Set();
     const usedTracks = new Set();
     for (const pair of pairs) {
@@ -494,14 +539,16 @@ function handleCameraSelection(event) {
       const item = detections[pair.detectionIndex];
       const track = browserTracks[pair.trackIndex];
       item.track_id = track.id;
-      track.box = item.xyxy;
-      track.lastSeen = now;
+      updateBrowserTrack(track, item, now);
       usedDetections.add(pair.detectionIndex);
       usedTracks.add(pair.trackIndex);
     }
     detections.forEach((item, index) => {
       if (usedDetections.has(index)) return;
-      const track = { id: nextBrowserTrackId++, box: item.xyxy, classId: item.class_id, lastSeen: now };
+      const track = {
+        id: nextBrowserTrackId++, box: item.xyxy.slice(), classId: item.class_id, lastSeen: now,
+        velocity: { x: 0, y: 0, width: 0, height: 0 }
+      };
       browserTracks.push(track);
       item.track_id = track.id;
     });
@@ -557,6 +604,7 @@ function handleCameraSelection(event) {
       try { message = JSON.parse(event.data); } catch { return; }
       if (message.type === 'ready') {
         modelReady = Boolean(message.model_ready);
+        if (providerValue) providerValue.textContent = message.device || (isStaticHostedDemo ? 'WebGPU' : 'الخادم');
         if (modelReady) {
           setStatus(isStaticHostedDemo ? `نموذج YOLO جاهز في المتصفح · ${message.device || 'WebGPU'}` : `YOLO + ByteTrack جاهزان · ${message.device || 'CPU'}`, 'ready');
           if (enabled) sendControl({ type: 'reset_tracker' });
@@ -615,6 +663,7 @@ function handleCameraSelection(event) {
         if (countValue) countValue.textContent = String(message.detection_count ?? lastDetections.length);
         if (trackedValue) trackedValue.textContent = String(trackedCount);
         if (latencyValue) latencyValue.textContent = `${Number(message.inference_ms || 0).toFixed(0)} ms`;
+        if (fpsValue && isStaticHostedDemo) fpsValue.textContent = Number(message.inference_fps || 0).toFixed(1);
         renderList(lastDetections);
         if (message.ibvs) showIBVS(message.ibvs);
         setStatus(isStaticHostedDemo ? `YOLO يعمل · متعقب المتصفح · ${message.device || 'WebGPU'}` : `YOLO + ByteTrack يعملان · ${message.device || 'CPU'}`, 'ready');
@@ -655,8 +704,10 @@ function handleCameraSelection(event) {
         socket.onopen();
         socket.onmessage({ data: JSON.stringify({ type: 'ready', model_ready: true, device: detector.provider }) });
         setStatus(`نموذج YOLO جاهز في المتصفح · ${detector.provider}`, 'ready');
+        if (providerValue) providerValue.textContent = detector.provider;
+        setButton();
         const trackerLabel = document.querySelector('.ai-card .tiny-label');
-        if (trackerLabel) trackerLabel.textContent = 'YOLO11S + IOU / BROWSER';
+        if (trackerLabel) trackerLabel.textContent = 'MOTION + CLASS / BROWSER';
       }).catch(error => {
         connecting = false;
         socket.readyState = WebSocket.CLOSED;
@@ -666,6 +717,10 @@ function handleCameraSelection(event) {
   }
 
   function start() {
+    browserRunToken += 1;
+    lastBrowserFrameAt = 0;
+    browserFps = 0;
+    if (fpsValue) fpsValue.textContent = '0';
     lastCaptureAt = 0;
     enabled = true;
     setButton();
@@ -683,9 +738,10 @@ function handleCameraSelection(event) {
   }
 
   function stop() {
+    browserRunToken += 1;
     lastCaptureAt = 0;
     enabled = false;
-    framePending = false;
+    if (!isStaticHostedDemo) framePending = false;
     clearTimeout(pendingWatchdog);
     setButton();
     sendControl({ type: 'disable_ibvs' });
@@ -701,11 +757,14 @@ function handleCameraSelection(event) {
     if (countValue) countValue.textContent = '0';
     if (trackedValue) trackedValue.textContent = '0';
     if (latencyValue) latencyValue.textContent = '—';
+    if (fpsValue) fpsValue.textContent = '0';
     renderList([]);
     clearOverlay(overlayCanvas);
     updateSelectedTargetLabel();
     setIBVSButton();
-    setStatus(socket && socket.readyState === WebSocket.OPEN ? 'الخادم متصل · الكشف والتتبع متوقفان' : 'الخادم غير متصل', 'offline');
+    setStatus(isStaticHostedDemo
+      ? 'نموذج YOLO جاهز في المتصفح · الكشف متوقف'
+      : (socket && socket.readyState === WebSocket.OPEN ? 'الخادم متصل · الكشف والتتبع متوقفان' : 'الخادم غير متصل'), 'offline');
   }
 
   function resizeOverlay() {
@@ -721,24 +780,38 @@ function handleCameraSelection(event) {
   function update(now) {
     if (!enabled || !socket || socket.readyState !== WebSocket.OPEN || !modelReady) return;
     if (isStaticHostedDemo) {
-      if (!browserDetector || framePending || now - lastSentAt < 180) return;
+      if (!browserDetector || framePending) return;
+      const minimumInterval = browserDetector.provider === 'WebGPU' ? 70 : 120;
+      const adaptiveInterval = Math.max(minimumInterval, (browserDetector.lastLatencyMs || 0) * 1.15);
+      if (now - lastSentAt < adaptiveInterval) return;
       framePending = true;
       lastSentAt = now;
-      const startedAt = performance.now();
-      browserDetector.infer(sourceCanvas).then(detections => {
+      const runToken = browserRunToken;
+      const detector = browserDetector;
+      detector.infer(sourceCanvas).then(result => {
+        if (!enabled || runToken !== browserRunToken || detector !== browserDetector) return;
         const width = sourceCanvas.width || 1;
         const height = sourceCanvas.height || 1;
-        const trackedDetections = assignBrowserTracks(detections, performance.now());
+        const trackedDetections = assignBrowserTracks(result.detections, performance.now());
+        const completedAt = performance.now();
+        if (lastBrowserFrameAt > 0) {
+          const instantFps = 1000 / Math.max(1, completedAt - lastBrowserFrameAt);
+          browserFps = browserFps ? browserFps * 0.7 + instantFps * 0.3 : instantFps;
+        }
+        lastBrowserFrameAt = completedAt;
+        detector.lastLatencyMs = result.inferenceMs;
         emitBrowserMessage({
           type: 'result', detections: trackedDetections, frame_width: width, frame_height: height,
           detection_count: trackedDetections.length,
           tracked_count: trackedDetections.filter(item => item.track_id !== null).length,
-          inference_ms: performance.now() - startedAt, device: browserDetector.provider,
+          inference_ms: result.inferenceMs, inference_fps: browserFps, device: detector.provider,
           selected_target_id: selectedTrackId,
           target_memory: { status: selectedTrackId === null ? 'unselected' : 'tracking', predicted_xyxy: null },
           ibvs: browserIBVSResult(trackedDetections, width, height)
         });
-      }).catch(error => setStatus(`تعذر تشغيل نموذج YOLO: ${error.message}`, 'error'))
+      }).catch(error => {
+        if (runToken === browserRunToken) setStatus(`تعذر تشغيل نموذج YOLO: ${error.message}`, 'error');
+      })
         .finally(() => { framePending = false; });
       return;
     }
@@ -812,6 +885,7 @@ function handleCameraSelection(event) {
     getSelectedTrackId: () => selectedTrackId,
     disableIBVS,
     destroy: () => {
+      browserRunToken += 1;
       enabled = false;
       disableIBVS();
       overlayCanvas.removeEventListener('pointerdown', handleCameraSelection);

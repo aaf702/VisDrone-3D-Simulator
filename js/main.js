@@ -37,9 +37,29 @@ const worldRenderer=makeRenderer(worldContainer,{pixelRatio:Math.min(window.devi
 worldRenderer.shadowMap.autoUpdate=false;
 // Lower FPV render cost; the camera image is still captured at the canvas resolution.
 const cameraRenderer=makeRenderer(cameraContainer,{preserveDrawingBuffer:true,pixelRatio:1,antialias:false,shadows:false});
-// Load local CC0 GLB models without changing the existing world, camera,
-// controls, detection pipeline, ByteTrack, Target Recovery or IBVS logic.
-const modelAssets=createModelAssetLibrary(worldRenderer);
+// Load the original CC0 GLB models; tracking, controls, camera and IBVS stay intact.
+const modelAssetStatus=document.getElementById('model-assets-status');
+const assetLabels={
+  car:'سيدان',estateCar:'سيارة Estate',rallyCar:'رالي',van:'فان',bus:'حافلة',
+  truck:'شاحنة',personA:'مشاة',personB:'مشاة إضافي',drone:'درون'
+};
+const modelAssets=createModelAssetLibrary(worldRenderer,(snapshot)=>{
+  if(!modelAssetStatus)return;
+  const failed=Object.entries(snapshot.assets).filter(([,item])=>item.state==='failed');
+  modelAssetStatus.dataset.state=failed.length?'error':snapshot.pending?'loading':'ready';
+  modelAssetStatus.textContent=failed.length
+    ? `تعذر تحميل ${failed.map(([key])=>assetLabels[key]||key).join('، ')}`
+    : snapshot.pending?`تحميل المجسمات ${snapshot.loaded}/${snapshot.total}`:`المجسمات جاهزة ${snapshot.loaded}/${snapshot.total}`;
+  modelAssetStatus.title=failed.length
+    ? failed.map(([key,item])=>`${assetLabels[key]||key}: ${MODEL_URLS_FOR_STATUS[key]||''} · ${item.error}`).join('\n')
+    : 'نماذج Phase 19 الأصلية مع بديل إجرائي عند فشل التحميل.';
+});
+const MODEL_URLS_FOR_STATUS={
+  car:'assets/models/family_sedan_lod2.glb',estateCar:'assets/models/family_estate_car_lod2.glb',
+  rallyCar:'assets/models/rally_car_lod2.glb',van:'assets/models/delivery_van_lod2.glb',
+  bus:'assets/models/city_bus_lod2.glb',truck:'assets/models/tow_truck_lod2.glb',
+  personA:'assets/models/casual_walker_lod2.glb',personB:'assets/models/hiker_lod2.glb',drone:'assets/models/quadcopter.glb'
+};
 const actors=createVehicles(scene,modelAssets);
 const drone=createDrone(scene,modelAssets);
 const droneCamera=createDroneCamera(drone);
@@ -200,6 +220,8 @@ function animate(now){
       worldFPS:Number((perfWorldRenders*1000/perfElapsed).toFixed(1)),
       cameraFPS:Number((perfCameraRenders*1000/perfElapsed).toFixed(1))
     };
+    const cameraFpsLabel=document.getElementById('sim-fps');
+    if(cameraFpsLabel)cameraFpsLabel.textContent=window.__visDronePerf.cameraFPS.toFixed(1);
     perfWindowStart=now;
     perfLoopFrames=0;perfWorldRenders=0;perfCameraRenders=0;
   }
@@ -207,3 +229,4 @@ function animate(now){
 updateReadouts(0);
 requestAnimationFrame(animate);
 window.addEventListener('beforeunload',()=>{disposed=true;observer.disconnect();inferenceClient.destroy();modelAssets.dispose();});
+

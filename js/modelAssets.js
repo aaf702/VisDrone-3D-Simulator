@@ -21,21 +21,46 @@ const MODEL_URLS = {
  * Phase 19 installer, cached here, and cloned for each moving actor.
  * Existing procedural meshes remain visible until a GLB has loaded.
  */
-export function createModelAssetLibrary(renderer) {
+const ASSET_NAMES = Object.keys(MODEL_URLS);
+
+export function createModelAssetLibrary(renderer, onStatus = () => {}) {
   const ktx2 = new KTX2Loader()
-    .setTranscoderPath('./assets/basis/')
+    .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/')
     .detectSupport(renderer);
   const loader = new GLTFLoader()
     .setKTX2Loader(ktx2)
     .setMeshoptDecoder(MeshoptDecoder);
   const cache = new Map();
   const pendingAttachments = [];
+  const statuses = new Map(ASSET_NAMES.map((key) => [key, { state: 'waiting', progress: 0, error: '' }]));
+
+  function publishStatus(key, state, progress = 0, error = '') {
+    statuses.set(key, { state, progress, error });
+    const values = [...statuses.values()];
+    onStatus({
+      total: values.length,
+      loaded: values.filter((item) => item.state === 'loaded').length,
+      failed: values.filter((item) => item.state === 'failed').length,
+      pending: values.filter((item) => item.state === 'loading' || item.state === 'waiting').length,
+      assets: Object.fromEntries([...statuses.entries()])
+    });
+  }
 
   function load(key) {
     if (!MODEL_URLS[key]) return Promise.reject(new Error(`Unknown 3D asset: ${key}`));
     if (!cache.has(key)) {
-      const request = loader.loadAsync(MODEL_URLS[key]).catch((error) => {
+      publishStatus(key, 'loading');
+      const request = new Promise((resolve, reject) => {
+        loader.load(MODEL_URLS[key], resolve, (event) => {
+          const progress = event.total ? Math.round((event.loaded / event.total) * 100) : 0;
+          publishStatus(key, 'loading', progress);
+        }, reject);
+      }).then((gltf) => {
+        publishStatus(key, 'loaded', 100);
+        return gltf;
+      }).catch((error) => {
         cache.delete(key);
+        publishStatus(key, 'failed', 0, error?.message || String(error));
         throw error;
       });
       cache.set(key, request);
@@ -116,9 +141,11 @@ export function createModelAssetLibrary(renderer) {
     attachModel,
     load,
     whenReady,
+    getStatus: () => Object.fromEntries([...statuses.entries()]),
     dispose() {
       ktx2.dispose();
       cache.clear();
     }
   };
 }
+
