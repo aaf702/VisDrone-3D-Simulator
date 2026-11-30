@@ -37,7 +37,21 @@ jobs:
             }
             throw ("scripts/run_visdrone.ps1 has {0} PowerShell 5.1 parse error(s)." -f $parseErrors.Count)
           }
-          Write-Host 'Startup script passed Windows PowerShell 5.1 parsing.'
+          $scriptAst = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/run_visdrone.ps1'), [ref]$tokens, [ref]$parseErrors)
+          $blobFunction = $scriptAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'GitBlobSha' }, $true)
+          if (-not $blobFunction) { throw 'GitBlobSha function was not found.' }
+          . ([scriptblock]::Create($blobFunction.Extent.Text))
+          $fixturePath = Join-Path $env:TEMP 'visdrone-git-blob-sha-fixture.txt'
+          [System.IO.File]::WriteAllText($fixturePath, "hello world`n", [System.Text.Encoding]::ASCII)
+          try {
+            $fixtureHash = GitBlobSha $fixturePath
+            if ($fixtureHash -ne '3b18e512dba79e4c8300dd08aeb37f8e728b8dad') {
+              throw "GitBlobSha test failed. Actual hash: $fixtureHash"
+            }
+          } finally {
+            Remove-Item -LiteralPath $fixturePath -Force -ErrorAction SilentlyContinue
+          }
+          Write-Host 'Startup script parsing and Git blob SHA-1 test passed.'
       - name: Build VisDrone3D.exe
         shell: pwsh
         run: |
