@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.log
+backend_config.tmp
+diagnostics/
+backups/
+backup_*/
+models/*
+!models/README.txt
+assets/models/*.glb
+assets/basis/basis_transcoder.js
+assets/basis/basis_transcoder.wasm
+node_modules/

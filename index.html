@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080f19" />
+  <title>VisDrone 3D | AI Drone Simulator</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-mark">V</div>
+      <div>
+        <div class="brand">VISDRONE <span>3D</span></div>
+        <div class="subtitle">AI DRONE SIMULATION PLATFORM</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="stage-pill"><span class="pulse"></span> معاينة مباشرة · تحكم يدوي بالدرون</div>
+      <div class="system-pill"><span class="system-dot"></span> SIMULATION RUNNING</div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section class="view-card world-card" data-size="small">
+      <div class="view-title">
+        <div><span class="view-kicker">01 / ENVIRONMENT</span><h1>المدينة الافتراضية الموسعة</h1></div>
+        <div class="view-tools"><span class="live-tag"><i></i> LIVE</span><span class="view-tag">3D WORLD</span><div class="view-actions"><select class="view-size-select" data-view-size="world" aria-label="حجم نافذة العالم"><option value="small" selected>صغير</option><option value="medium">متوسط</option><option value="large">كبير</option></select><button class="view-collapse" type="button" data-view-toggle="world" aria-expanded="true">تصغير</button></div></div>
+      </div>
+      <div id="world-view" class="viewport world-viewport">
+        <div class="world-coordinates">X: <b id="world-x">0.0</b> &nbsp; Z: <b id="world-z">12.0</b></div>
+        <div class="world-compass">N</div>
+      </div>
+      <div class="view-footer"><span>اسحب بالفأرة لتدوير الرؤية · عجلة الفأرة للتقريب</span><span>منطقة حضرية موسعة · تقاطعات وطرق جانبية</span></div>
+    </section>
+
+    <section class="view-card camera-card" data-size="large">
+      <div class="view-title">
+        <div><span class="view-kicker">02 / ONBOARD SENSOR</span><h1>كاميرا الدرون</h1></div>
+        <div class="view-tools"><span class="rec-tag"><i></i> REC</span><span class="view-tag">AERIAL CAM</span><div class="view-actions"><select class="view-size-select" data-view-size="camera" aria-label="حجم نافذة الكاميرا"><option value="small">صغير</option><option value="medium">متوسط</option><option value="large" selected>كبير</option></select><button class="view-collapse" type="button" data-view-toggle="camera" aria-expanded="true">تصغير</button></div></div>
+      </div>
+      <div id="camera-view" class="viewport camera-viewport">
+        <canvas id="detection-overlay" role="button" tabindex="0" aria-label="انقر على صندوق اكتشاف لاختيار الهدف وبدء التتبع"></canvas>
+        <div class="camera-click-hint">انقر على إطار مركبة أو مشاة لبدء التتبع · ارتفاع تكيفي عند قص الهدف</div>
+        <div class="camera-hud">
+          <div class="hud-top"><span>CAM-01</span><span id="altitude-readout">ALT 12.0 m</span><span id="heading-readout">HDG 000°</span></div>
+          <div class="reticle"><span></span><i></i><b></b></div>
+          <div class="hud-bottom"><span>FOV 48°</span><span id="speed-readout">SPD 0.0 m/s</span><span>STABILIZED</span></div>
+        </div>
+      </div>
+      <div class="view-footer"><span>منظور جوي مائل · زاوية موجهة للطريق</span><span>YOLO11s · كشف مباشر عند تشغيل الخادم</span></div>
+    </section>
+
+    <aside class="control-rail">
+      <section class="panel-card telemetry-card">
+        <div class="card-heading"><h2>قياسات الدرون</h2><span class="tiny-label">TELEMETRY</span></div>
+        <div class="telemetry-grid">
+          <div class="telemetry"><span>الارتفاع</span><strong id="altitude-value">12.0 <small>m</small></strong></div>
+          <div class="telemetry"><span>السرعة</span><strong id="speed-value">0.0 <small>m/s</small></strong></div>
+          <div class="telemetry"><span>الاتجاه</span><strong id="heading-value">0<small>°</small></strong></div>
+          <div class="telemetry"><span>الأجسام</span><strong id="objects-value">20</strong></div>
+        </div>
+        <div class="telemetry-bar"><span></span></div>
+        <div class="telemetry-foot"><span>MANUAL FLIGHT</span><b id="flight-state">STANDBY</b></div>
+      </section>
+
+      <section class="panel-card controls-card">
+        <div class="card-heading"><h2>التحكم بالدرون</h2><span class="tiny-label">FLIGHT CONTROL</span></div>
+        <div class="control-layout">
+          <div class="dpad" aria-label="اتجاه الحركة">
+            <button data-key="w" class="key-up" title="Forward">▲</button>
+            <button data-key="a" class="key-left" title="Left">◀</button>
+            <button data-key="s" class="key-down" title="Backward">▼</button>
+            <button data-key="d" class="key-right" title="Right">▶</button>
+          </div>
+          <div class="vertical-controls"><button data-key="r">＋<small>ارتفاع</small></button><button data-key="f">－<small>انخفاض</small></button></div>
+        </div>
+        <div class="turn-controls"><button data-key="j">↶ دوران يسار</button><button data-key="l">دوران يمين ↷</button></div>
+        <div class="key-guide">WASD حركة <span>·</span> R/F ارتفاع <span>·</span> J/L دوران</div>
+      </section>
+
+      <section class="panel-card traffic-card">
+        <div class="card-heading"><h2>حركة البيئة</h2><span class="tiny-label">TRAFFIC SYSTEM</span></div>
+        <div class="traffic-stats"><div><strong id="cars-count">12</strong><span>مركبات</span></div><div><strong id="people-count">10</strong><span>مشاة</span></div><div><strong id="traffic-state">ON</strong><span>الحركة</span></div></div>
+        <label class="traffic-speed-label" for="traffic-speed"><span>سرعة حركة الأجسام</span><strong id="traffic-speed-value">0.55×</strong></label>
+        <input id="traffic-speed" class="traffic-speed" type="range" min="0.25" max="2.0" step="0.05" value="0.55" />
+        <div class="traffic-speed-hint"><span>بطيئة</span><span>سريعة جدًا · 2.0×</span></div>
+        <div class="traffic-actions"><button id="traffic-toggle" class="primary-button">إيقاف حركة البيئة</button><button id="follow-button" class="secondary-button">تتبّع الدرون في العالم</button></div>
+      </section>
+
+      <section class="panel-card ai-card">
+        <div class="card-heading"><h2>الرؤية الحاسوبية</h2><span class="tiny-label">YOLO11S + BYTETRACK / PHASE 04</span></div>
+        <div class="ai-status"><i id="ai-status-lamp" data-state="connecting"></i><span id="ai-status-text">جارٍ الاتصال بخادم Python…</span></div>
+        <div class="ai-metrics">
+          <div><strong id="ai-count">0</strong><span>اكتشافات YOLO</span></div>
+          <div><strong id="ai-latency">—</strong><span>زمن الكشف والتتبع</span></div>
+        </div>
+        <div class="tracker-metrics"><div><strong id="tracked-count">0</strong><span>مسارات نشطة</span></div></div>
+        <button id="ai-toggle" class="ai-toggle">تشغيل YOLO + ByteTrack</button>
+        <div id="selected-target" class="selected-target">لم يتم اختيار هدف بعد</div>
+        <div id="detections-list" class="detections-list"><div class="detection-empty">شغّل الكشف والتتبع لعرض الأهداف</div></div>
+        <p class="phase-note">انقر مباشرة على صندوق الهدف في صورة الكاميرا ليتم اختياره ويبدأ IBVS تلقائيًا. ويمكنك أيضًا اختيار ID من القائمة ثم تفعيل المتابعة يدويًا.</p>
+      </section>
+
+
+      <section class="panel-card ibvs-card">
+        <div class="card-heading"><h2>التحكم البصري بالدرون</h2><span class="tiny-label">IBVS + PID / SMOOTH CONTROL</span></div>
+        <div id="ibvs-status" class="ibvs-status" data-state="disabled">اختر هدفًا من قائمة ByteTrack ثم فعّل التحكم الآلي.</div>
+        <div class="ibvs-target-row"><span id="ibvs-target">الهدف: —</span><span class="ibvs-mode">IMAGE-BASED</span></div>
+        <div class="ibvs-errors">
+          <div><strong id="ibvs-error-x">—</strong><span>خطأ أفقي</span></div>
+          <div><strong id="ibvs-error-y">—</strong><span>خطأ رأسي</span></div>
+          <div><strong id="ibvs-error-scale">—</strong><span>خطأ الحجم</span></div>
+          <div><strong id="ibvs-target-speed">—</strong><span>سرعة الهدف م/ث</span></div>
+        </div>
+        <div id="ibvs-command" class="ibvs-command">F 0.00 · R 0.00 · UP 0.00 m/s</div>
+        <button id="ibvs-toggle" class="ibvs-toggle" disabled>تفعيل المتابعة الذاتية IBVS</button>
+        <p class="phase-note">يتوقع موضع الهدف القادم ويكيّف سرعة الملاحقة والارتفاع مع سرعته المرصودة. الارتفاع محدود، وعند فقد الهدف تتوقف الأوامر تلقائيًا.</p>
+      </section>
+
+      <section class="panel-card actions-card">
+        <div class="card-heading"><h2>إجراءات سريعة</h2><span class="tiny-label">ACTIONS</span></div>
+        <button id="reset-button" class="reset-button">⟲ إعادة ضبط الدرون</button>
+        <button id="home-button" class="secondary-button full">⌖ إعادة موضع الكاميرا</button>
+        <p class="phase-note">التحكم اليدوي يعمل بالتوازي مع فحص الأجسام بالكاميرا.</p>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="app-footer"><span>VISDRONE 3D <b>·</b> PROTOTYPE</span><span>LIVE DEMO · MANUAL DRONE SIMULATION</span><span>THREE.JS SIMULATION</span></footer>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

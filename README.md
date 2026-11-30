@@ -58,6 +58,11 @@ powershell -ExecutionPolicy Bypass -File .\Install_Phase19_3D_Models.ps1
 
 The installer downloads the listed assets, checks their file signatures, records source and SHA-256 information, and creates a local backup before applying them. See [asset sources and licenses](docs/ASSET_SOURCES.md).
 
+## Online demo
+
+The GitHub Actions workflow in `.github/workflows/deploy.yml` publishes the static simulator to GitHub Pages. After setting the repository's Pages source to **GitHub Actions**, the demo is available at `https://aaf702.github.io/VisDrone-3D-Simulator/` after the first deployment completes.
+
+The hosted demo includes the moving city scene and manual drone controls. YOLO, ByteTrack, and IBVS need the Python backend, so they are disabled in the static hosted preview. Run the backend locally to use those features.
 ## Run
 
 Start the backend in one PowerShell window:
