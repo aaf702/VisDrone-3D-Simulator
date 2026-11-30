@@ -24,10 +24,10 @@ function GitBlobSha([string]$path) {
   $sha = [Security.Cryptography.SHA1]::Create()
   try { ([BitConverter]::ToString($sha.ComputeHash($all))).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
 }
-function Start-Tracked([string]$name,[string]$exe,[string[]]$args,[string]$cwd) {
+function Start-Tracked([string]$name,[string]$exe,[string[]]$arguments,[string]$cwd) {
   $out = Join-Path $state "$name.out.log"
   $err = Join-Path $state "$name.err.log"
-  $p = Start-Process -FilePath $exe -ArgumentList $args -WorkingDirectory $cwd -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+  $p = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $cwd -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
   Set-Content -LiteralPath (Join-Path $state "$name.pid") -Value $p.Id -Encoding ascii
   return $p
 }
