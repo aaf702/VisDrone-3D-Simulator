@@ -17,3 +17,7 @@ assets/basis/basis_transcoder.js
 assets/basis/basis_transcoder.wasm
 node_modules/
 
+
+desktop/build/
+desktop/dist/
+desktop/__pycache__/
