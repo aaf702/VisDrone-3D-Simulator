@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 
 [Setup]
@@ -18,19 +18,20 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 Uninstallable=yes
+CloseApplications=force
+RestartApplications=no
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
-Name: "launchapp"; Description: "Start the simulator when setup finishes"; Flags: checkedonce
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: checkedonce
+Name: "launchapp"; Description: "Launch VisDrone 3D after setup finishes"; Flags: checkedonce
 
 [Files]
-Source: "..\*"; DestDir: "{app}"; Excludes: ".git\*,work\*,.venv\*,.local-app\*,diagnostics\*,backups\*,backup_*\*,node_modules\*,dist\*,*.pt,*.onnx,*.glb,*.pyc,*.pyd,assets\basis\*.js,assets\basis\*.wasm"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\*"; DestDir: "{app}"; Excludes: ".git\*,work\*,.venv\*,.local-app\*,.visdrone-runtime\*,diagnostics\*,backups\*,backup_*\*,node_modules\*,dist\*,desktop\build\*,desktop\dist\*,desktop\__pycache__\*,*.pt,*.onnx,*.glb,*.pyc,*.pyd,assets\basis\*.js,assets\basis\*.wasm"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\desktop\dist\VisDrone3D\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\VisDrone 3D Simulator\Start simulator"; Filename: "{app}\START_LOCAL_APP.bat"; WorkingDir: "{app}"
-Name: "{autoprograms}\VisDrone 3D Simulator\Stop simulator"; Filename: "{app}\STOP_LOCAL_APP.bat"; WorkingDir: "{app}"
-Name: "{autodesktop}\VisDrone 3D Simulator"; Filename: "{app}\START_LOCAL_APP.bat"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\VisDrone 3D Simulator"; Filename: "{app}\VisDrone3D.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\VisDrone 3D Simulator"; Filename: "{app}\VisDrone3D.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoLogo -NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\start_local_app.ps1"""; Description: "Start VisDrone 3D Simulator"; Flags: postinstall skipifsilent; Tasks: launchapp
-
+Filename: "{app}\VisDrone3D.exe"; Description: "Launch VisDrone 3D Simulator"; Flags: postinstall skipifsilent; Tasks: launchapp
