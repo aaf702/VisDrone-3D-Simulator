@@ -32,7 +32,7 @@
         <div class="world-coordinates">X: <b id="world-x">0.0</b> &nbsp; Z: <b id="world-z">12.0</b></div>
         <div class="world-compass">N</div>
       </div>
-      <div class="view-footer"><span>اسحب بالفأرة لتدوير الرؤية · عجلة الفأرة للتقريب</span><span>منطقة حضرية موسعة · تقاطعات وطرق جانبية</span></div>
+      <div class="view-footer"><span>اسحب بالفأرة لتدوير الرؤية · عجلة الفأرة للتقريب</span><span id="model-assets-status" role="status" data-state="loading">تحميل المجسمات 0/9</span></div>
     </section>
 
     <section class="view-card camera-card" data-size="large">
@@ -90,11 +90,14 @@
       </section>
 
       <section class="panel-card ai-card">
-        <div class="card-heading"><h2>الرؤية الحاسوبية</h2><span class="tiny-label">YOLO11S + BYTETRACK / PHASE 04</span></div>
+        <div class="card-heading"><h2>الرؤية الحاسوبية</h2><span class="tiny-label">YOLO11S + TRACKER</span></div>
         <div class="ai-status"><i id="ai-status-lamp" data-state="connecting"></i><span id="ai-status-text">جارٍ الاتصال بخادم Python…</span></div>
         <div class="ai-metrics">
           <div><strong id="ai-count">0</strong><span>اكتشافات YOLO</span></div>
-          <div><strong id="ai-latency">—</strong><span>زمن الكشف والتتبع</span></div>
+          <div><strong id="ai-latency">—</strong><span>زمن الاستدلال</span></div>
+          <div><strong id="ai-fps">0</strong><span>FPS الكشف</span></div>
+          <div><strong id="sim-fps">—</strong><span>FPS كاميرا المحاكاة</span></div>
+          <div><strong id="ai-provider">—</strong><span>المعالج</span></div>
         </div>
         <div class="tracker-metrics"><div><strong id="tracked-count">0</strong><span>مسارات نشطة</span></div></div>
         <button id="ai-toggle" class="ai-toggle">تشغيل YOLO + ByteTrack</button>
@@ -106,7 +109,7 @@
 
       <section class="panel-card ibvs-card">
         <div class="card-heading"><h2>التحكم البصري بالدرون</h2><span class="tiny-label">IBVS + PID / SMOOTH CONTROL</span></div>
-        <div id="ibvs-status" class="ibvs-status" data-state="disabled">اختر هدفًا من قائمة ByteTrack ثم فعّل التحكم الآلي.</div>
+        <div id="ibvs-status" class="ibvs-status" data-state="disabled">اختر هدفًا من قائمة الأهداف ثم فعّل التحكم الآلي.</div>
         <div class="ibvs-target-row"><span id="ibvs-target">الهدف: —</span><span class="ibvs-mode">IMAGE-BASED</span></div>
         <div class="ibvs-errors">
           <div><strong id="ibvs-error-x">—</strong><span>خطأ أفقي</span></div>

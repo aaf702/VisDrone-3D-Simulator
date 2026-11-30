@@ -1,0 +1,71 @@
+{
+    "phase":  "19 - Imported 3D Models",
+    "installed_at":  "2026-11-29T23:47:04.7784712+03:00",
+    "sources":  [
+                    {
+                        "file":  "family_sedan_lod2.glb",
+                        "source":  "https://tevy.dev/models/family-sedan/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  122748,
+                        "sha256":  "5BC150A22F9363AB1551C773282BD5DA286CAD2534304E2B24F12FBBCA1E9D38"
+                    },
+                    {
+                        "file":  "family_estate_car_lod2.glb",
+                        "source":  "https://tevy.dev/models/estate-car/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  71508,
+                        "sha256":  "DCBAD162328214B8939061E020AAF3DAC35B3100724E18E360155450B84514C2"
+                    },
+                    {
+                        "file":  "rally_car_lod2.glb",
+                        "source":  "https://tevy.dev/models/rally-car/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  122788,
+                        "sha256":  "CD03BD6778D427A82BC9B86B0F0B1150878F81823CBE7EB9DDE2E4819887710B"
+                    },
+                    {
+                        "file":  "delivery_van_lod2.glb",
+                        "source":  "https://tevy.dev/models/delivery-van/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  66908,
+                        "sha256":  "4C6D165E7ED863C8AABBA89AF2B8E38AC4EC9F0529E4EE0C362161E6BC6C7D79"
+                    },
+                    {
+                        "file":  "city_bus_lod2.glb",
+                        "source":  "https://tevy.dev/models/city-bus/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  95636,
+                        "sha256":  "39A41F717064F7F98F7D06572CCDE86BD83E349373057E88B8C80968690A827A"
+                    },
+                    {
+                        "file":  "tow_truck_lod2.glb",
+                        "source":  "https://tevy.dev/models/tow-truck/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  272724,
+                        "sha256":  "19094C62DBAEDAE14EE86A9918267B1F278303DC9C32EEA7FB3799A8FFD27F99"
+                    },
+                    {
+                        "file":  "casual_walker_lod2.glb",
+                        "source":  "https://tevy.dev/models/casual-walker/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  250212,
+                        "sha256":  "9AE23CAC191EB57CA75750B9AF94AFB0C909AB257B6868843A4DE6CF16004734"
+                    },
+                    {
+                        "file":  "hiker_lod2.glb",
+                        "source":  "https://tevy.dev/models/hiker/v1/lod2.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  251732,
+                        "sha256":  "FAAFC8E6A6BB577CF2F945334CE9B8E863D31EAC44841FBF046F5AE7E3F33406"
+                    },
+                    {
+                        "file":  "quadcopter.glb",
+                        "source":  "https://files.innerscene.com/library/quadcopter-with-flight-electronics-a25968c1/7bbe389047145edeb575/quadcopter-original.glb",
+                        "license":  "CC0 1.0 (as supplied by asset source)",
+                        "bytes":  274444,
+                        "sha256":  "24D1AC5804AFEA4076DF2B4BC65CE780764D01619EB5FC08900480471CC43A0D"
+                    }
+                ],
+    "basis_transcoder":  "Three.js r160 Basis Universal transcoder, local copy"
+}
+

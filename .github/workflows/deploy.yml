@@ -1,36 +1,29 @@
-name: Deploy simulator to GitHub Pages
+name: Build and deploy simulator to GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 concurrency:
-  group: github-pages
+  group: pages-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
       - name: Set up Python for model export
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+          cache: pip
       - name: Export the public YOLO model for the browser
         run: |
           mkdir -p .model-build _site/models
@@ -40,12 +33,44 @@ jobs:
           python -m pip install --disable-pip-version-check ultralytics onnx
           python -c "from ultralytics import YOLO; YOLO('.model-build/best.pt').export(format='onnx', imgsz=512, dynamic=False, simplify=False, opset=17, nms=True)"
           cp .model-build/best.onnx _site/models/best.onnx
-      - name: Prepare static simulator
+      - name: Assemble Pages site
         run: |
           cp index.html _site/
-          cp -R css js _site/
+          cp -R css js assets _site/
           touch _site/.nojekyll
-      - name: Upload site artifact
+      - name: Download and verify pinned Phase 19 model assets
+        run: node scripts/prepare_pages_assets.mjs _site
+      - name: Verify model URLs, original GLBs, checksums, and deployed files
+        run: node scripts/verify_pages_assets.mjs _site
+      - name: Store verified site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-pages-site
+          path: _site
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 2
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Retrieve verified site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: simulator-pages-site
+          path: _site
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
