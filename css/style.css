@@ -297,3 +297,8 @@ body{
   .camera-card[data-size="large"] .viewport{height:58vh;min-height:380px}
 }
 
+
+
+/* Windows local app download */
+.app-download-link{display:inline-flex;align-items:center;justify-content:center;padding:7px 11px;border:1px solid #3688a5;border-radius:8px;background:linear-gradient(180deg,#174a60,#113247);color:#c8f5ff;font-size:11px;text-decoration:none;white-space:nowrap;transition:filter .15s ease,border-color .15s ease}.app-download-link:hover{filter:brightness(1.18);border-color:#70d5f2}
+@media(max-width:540px){.app-download-link{font-size:8px;padding:6px 7px}.topbar-right{gap:6px}}

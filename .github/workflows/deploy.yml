@@ -12,7 +12,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows-installer:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress --yes
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          & $compiler '/DAppVersion=1.0.0' '/Odist' 'installer\VisDrone3D.iss'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Store Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: visdrone-windows-installer
+          path: dist/VisDrone3D-Setup.exe
+          if-no-files-found: error
+          retention-days: 1
   build:
+    needs: windows-installer
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,6 +64,11 @@ jobs:
           touch _site/.nojekyll
       - name: Download and verify pinned Phase 19 model assets
         run: node scripts/prepare_pages_assets.mjs _site
+      - name: Add Windows installer to Pages download
+        uses: actions/download-artifact@v4
+        with:
+          name: visdrone-windows-installer
+          path: _site/downloads
       - name: Verify model URLs, original GLBs, checksums, and deployed files
         run: node scripts/verify_pages_assets.mjs _site
       - name: Store verified site artifact
