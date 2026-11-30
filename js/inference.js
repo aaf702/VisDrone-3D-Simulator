@@ -482,18 +482,34 @@ function handleCameraSelection(event) {
     return intersection / Math.max(1, areaA + areaB - intersection);
   }
 
+  function browserTrackRetentionMs() {
+    const measuredFps = Math.max(0.5, browserFps || 1);
+    return Math.min(5000, Math.max(3000, (1000 / measuredFps) * 4));
+  }
+
+  function browserClassesCompatible(first, second) {
+    if (first === second) return true;
+    const pedestrian = new Set([0, 1]);
+    const roadUsers = new Set([2, 3, 4, 5, 6, 7, 8, 9]);
+    return (pedestrian.has(first) && pedestrian.has(second)) ||
+      (roadUsers.has(first) && roadUsers.has(second));
+  }
+
   function predictBrowserTrack(track, now) {
-    const dt = Math.max(0, Math.min(1.5, (now - track.lastSeen) / 1000));
+    const dt = Math.max(0, Math.min(2.5, (now - track.lastSeen) / 1000));
+    // Let motion prediction fade during longer occlusions so a stale velocity
+    // does not drag the box across the scene and steal a nearby object's ID.
+    const motionTime = 1.25 * (1 - Math.exp(-dt / 1.25));
     const [x1, y1, x2, y2] = track.box;
-    const cx = (x1 + x2) * 0.5 + track.velocity.x * dt;
-    const cy = (y1 + y2) * 0.5 + track.velocity.y * dt;
-    const width = Math.max(2, x2 - x1 + track.velocity.width * dt);
-    const height = Math.max(2, y2 - y1 + track.velocity.height * dt);
+    const cx = (x1 + x2) * 0.5 + track.velocity.x * motionTime;
+    const cy = (y1 + y2) * 0.5 + track.velocity.y * motionTime;
+    const width = Math.max(2, x2 - x1 + track.velocity.width * motionTime);
+    const height = Math.max(2, y2 - y1 + track.velocity.height * motionTime);
     return [cx - width * 0.5, cy - height * 0.5, cx + width * 0.5, cy + height * 0.5];
   }
 
   function browserAssociationCost(detection, track, now) {
-    if (detection.class_id !== track.classId) return Infinity;
+    if (!browserClassesCompatible(detection.class_id, track.classId)) return Infinity;
     const predicted = predictBrowserTrack(track, now);
     const overlap = boxIoU(detection.xyxy, predicted);
     const d = detection.xyxy;
@@ -501,16 +517,17 @@ function handleCameraSelection(event) {
     const dy = ((d[1] + d[3]) - (predicted[1] + predicted[3])) * 0.5;
     const scale = Math.max(8, Math.hypot(predicted[2] - predicted[0], predicted[3] - predicted[1]) * 0.5);
     const centerDistance = Math.hypot(dx, dy) / scale;
-    if (overlap < 0.02 && centerDistance > 1.35) return Infinity;
+    if (overlap < 0.02 && centerDistance > 1.5) return Infinity;
     const oldArea = Math.max(1, (predicted[2] - predicted[0]) * (predicted[3] - predicted[1]));
     const newArea = Math.max(1, (d[2] - d[0]) * (d[3] - d[1]));
     const sizePenalty = Math.min(1, Math.abs(Math.log(newArea / oldArea)) / Math.log(4));
-    const agePenalty = Math.min(0.15, Math.max(0, now - track.lastSeen) / 1200 * 0.15);
-    return 0.52 * (1 - overlap) + 0.34 * Math.min(1, centerDistance / 1.35) + 0.09 * sizePenalty + agePenalty;
+    const agePenalty = Math.min(0.22, Math.max(0, now - track.lastSeen) / browserTrackRetentionMs() * 0.22);
+    const classPenalty = detection.class_id === track.classId ? 0 : 0.12;
+    return 0.50 * (1 - overlap) + 0.35 * Math.min(1, centerDistance / 1.5) + 0.08 * sizePenalty + agePenalty + classPenalty;
   }
 
   function updateBrowserTrack(track, item, now) {
-    const dt = Math.max(0.04, Math.min(1.5, (now - track.lastSeen) / 1000));
+    const dt = Math.max(0.04, Math.min(2.5, (now - track.lastSeen) / 1000));
     const old = track.box;
     const next = item.xyxy;
     const oldCenter = { x: (old[0] + old[2]) * 0.5, y: (old[1] + old[3]) * 0.5 };
@@ -521,15 +538,17 @@ function handleCameraSelection(event) {
     track.velocity.width = smooth(track.velocity.width, ((next[2] - next[0]) - (old[2] - old[0])) / dt);
     track.velocity.height = smooth(track.velocity.height, ((next[3] - next[1]) - (old[3] - old[1])) / dt);
     track.box = next.slice();
+    track.classId = item.class_id;
     track.lastSeen = now;
   }
 
   function assignBrowserTracks(detections, now) {
-    browserTracks = browserTracks.filter(track => now - track.lastSeen < 1500);
+    const retentionMs = browserTrackRetentionMs();
+    browserTracks = browserTracks.filter(track => now - track.lastSeen < retentionMs);
     const pairs = [];
     detections.forEach((item, detectionIndex) => browserTracks.forEach((track, trackIndex) => {
       const cost = browserAssociationCost(item, track, now);
-      if (cost < 0.92) pairs.push({ detectionIndex, trackIndex, cost });
+      if (cost < 0.94) pairs.push({ detectionIndex, trackIndex, cost });
     }));
     pairs.sort((a, b) => a.cost - b.cost);
     const usedDetections = new Set();
@@ -781,9 +800,11 @@ function handleCameraSelection(event) {
     if (!enabled || !socket || socket.readyState !== WebSocket.OPEN || !modelReady) return;
     if (isStaticHostedDemo) {
       if (!browserDetector || framePending) return;
-      const minimumInterval = browserDetector.provider === 'WebGPU' ? 70 : 120;
-      const adaptiveInterval = Math.max(minimumInterval, (browserDetector.lastLatencyMs || 0) * 1.15);
-      if (now - lastSentAt < adaptiveInterval) return;
+      const minimumInterval = browserDetector.provider === 'WebGPU' ? 50 : 80;
+      // framePending already prevents overlap. Do not add the previous
+      // inference duration to this interval; slow runs naturally set their
+      // own cadence, while fast devices can use the newer camera frame sooner.
+      if (now - lastSentAt < minimumInterval) return;
       framePending = true;
       lastSentAt = now;
       const runToken = browserRunToken;
@@ -799,7 +820,6 @@ function handleCameraSelection(event) {
           browserFps = browserFps ? browserFps * 0.7 + instantFps * 0.3 : instantFps;
         }
         lastBrowserFrameAt = completedAt;
-        detector.lastLatencyMs = result.inferenceMs;
         emitBrowserMessage({
           type: 'result', detections: trackedDetections, frame_width: width, frame_height: height,
           detection_count: trackedDetections.length,
