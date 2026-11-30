@@ -5,6 +5,7 @@ __pycache__/
 *.log
 backend_config.tmp
 diagnostics/
+.local-app/
 backups/
 backup_*/
 models/*
