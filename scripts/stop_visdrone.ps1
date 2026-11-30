@@ -10,7 +10,8 @@ foreach ($name in @('frontend','backend')) {
     if ($proc) {
       $cmd = [string]$proc.CommandLine
       $expected = if ($name -eq 'backend') { 'backend.server:app' } else { 'http.server 8080' }
-      if ($cmd.Contains($expected) -and $cmd.Contains($root)) {
+      $expectedPython = Join-Path $root '.venv\Scripts\python.exe'
+      if ($cmd.Contains($expected) -and $proc.ExecutablePath -eq $expectedPython) {
         Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
         Write-Host "Stopped $name (PID $id)." -ForegroundColor Green
       } else {
