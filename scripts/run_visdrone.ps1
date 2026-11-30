@@ -54,6 +54,33 @@ try {
   if ((Get-Item $model).Length -ne $expectedBytes -or (GitBlobSha $model) -ne $expectedBlob) {
     Fail 'ملف models\best.pt غير مطابق للنسخة المعتمدة. لم أستبدل ملفك.'
   }
+  Step 'Checking 3D model assets'
+  $assetDir = Join-Path $root 'assets\models'
+  $manifestFile = Join-Path $assetDir 'PHASE19_ASSET_MANIFEST.json'
+  if (Test-Path $manifestFile) {
+    $manifest = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($asset in $manifest.sources) {
+      $assetPath = Join-Path $assetDir $asset.file
+      $valid = $false
+      if (Test-Path $assetPath) {
+        $item = Get-Item -LiteralPath $assetPath
+        $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
+        if ($item.Length -eq $asset.bytes -and $hash -eq $asset.sha256) { $valid = $true }
+      }
+      if (-not $valid) {
+        Write-Host "Downloading 3D asset: $($asset.file)"
+        Invoke-WebRequest -Uri $asset.source -OutFile $assetPath
+        $item = Get-Item -LiteralPath $assetPath
+        $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
+        if ($item.Length -ne $asset.bytes -or $hash -ne $asset.sha256) {
+          Remove-Item -LiteralPath $assetPath -Force -ErrorAction SilentlyContinue
+          Fail "تعذر التحقق من ملف المجسم: $($asset.file)"
+        }
+      }
+    }
+  } else {
+    Write-Host 'Asset manifest not found; simulator will use built-in procedural models.' -ForegroundColor Yellow
+  }
   Step 'Installing Python packages'
   $reqHash = (Get-FileHash $requirements -Algorithm SHA256).Hash
   $oldHash = if (Test-Path $requirementsStamp) { (Get-Content $requirementsStamp -Raw).Trim() } else { '' }
