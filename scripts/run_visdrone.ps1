@@ -144,11 +144,11 @@ try {
   }
   $nvidiaSmi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
   if ($nvidiaSmi) {
-    $cudaNow = & $python -c 'import torch; print("1" if torch.cuda.is_available() else "0")'
+    $cudaNow = & $python -c "import torch; print(int(torch.cuda.is_available()))"
     if (($cudaNow | Out-String).Trim() -ne '1') {
       Step 'Installing official CUDA-enabled PyTorch for NVIDIA'
       & $python -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu128
-      $cudaNow = & $python -c 'import torch; print("1" if torch.cuda.is_available() else "0")' 2>$null
+      $cudaNow = & $python -c "import torch; print(int(torch.cuda.is_available()))" 2>$null
       if ($LASTEXITCODE -ne 0 -or ($cudaNow | Out-String).Trim() -ne '1') {
         Write-Host 'CUDA 12.8 is unavailable on this driver; trying official CUDA 12.6 wheels...' -ForegroundColor Yellow
         & $python -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu126
@@ -160,11 +160,11 @@ try {
   $env:YOLO_IMGSZ = '512'
   $env:YOLO_WARMUP = '1'
   $env:YOLO_TRACKER_CONFIG = 'configs\bytetrack_custom.yaml'
-  $cuda = & $python -c 'import torch; print("CUDA" if torch.cuda.is_available() else "CPU")'
+  $cuda = & $python -c "import torch; print(torch.cuda.is_available())"
   if ($LASTEXITCODE -ne 0) { Fail 'تعذر فحص PyTorch.' }
-  if (($cuda | Out-String).Trim() -eq 'CUDA') {
+  if (($cuda | Out-String).Trim() -eq 'True') {
     $env:YOLO_DEVICE = '0'
-    $gpuName = & $python -c 'import torch; print(torch.cuda.get_device_name(0))'
+    $gpuName = & $python -c "import torch; print(torch.cuda.get_device_name(0))"
     Write-Host "NVIDIA GPU: $gpuName" -ForegroundColor Green
   } else {
     Remove-Item Env:YOLO_DEVICE -ErrorAction SilentlyContinue
