@@ -17,7 +17,11 @@ function PortFree([int]$port) {
 }
 function GitBlobSha([string]$path) {
   $bytes = [IO.File]::ReadAllBytes($path)
-  $header = [Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)\`0")
+  $headerText = "blob $($bytes.Length)"
+  $header = [byte[]]::new($headerText.Length + 1)
+  $headerBytes = [Text.Encoding]::ASCII.GetBytes($headerText)
+  [Buffer]::BlockCopy($headerBytes,0,$header,0,$headerBytes.Length)
+  $header[$header.Length - 1] = 0
   $all = [byte[]]::new($header.Length + $bytes.Length)
   [Buffer]::BlockCopy($header,0,$all,0,$header.Length)
   [Buffer]::BlockCopy($bytes,0,$all,$header.Length,$bytes.Length)
