@@ -149,8 +149,9 @@ try {
     if (($cudaNow | Out-String).Trim() -ne '1') {
       Step 'Installing official CUDA-enabled PyTorch for NVIDIA'
       & $python -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu128
-      if ($LASTEXITCODE -ne 0) {
-        Write-Host 'CUDA 12.8 package install failed; trying CUDA 12.6...' -ForegroundColor Yellow
+      $cudaNow = & $python -c "import torch; print('1' if torch.cuda.is_available() else '0')" 2>$null
+      if ($LASTEXITCODE -ne 0 -or ($cudaNow | Out-String).Trim() -ne '1') {
+        Write-Host 'CUDA 12.8 is unavailable on this driver; trying official CUDA 12.6 wheels...' -ForegroundColor Yellow
         & $python -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu126
       }
     }
