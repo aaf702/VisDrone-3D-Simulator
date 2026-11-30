@@ -64,6 +64,18 @@ try {
     if ($LASTEXITCODE -ne 0) { Fail 'فشل تثبيت متطلبات المشروع. راجع اتصال الإنترنت.' }
     Set-Content -LiteralPath $requirementsStamp -Value $reqHash -Encoding ascii
   }
+  $nvidiaSmi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
+  if ($nvidiaSmi) {
+    $cudaNow = & $python -c "import torch; print('1' if torch.cuda.is_available() else '0')"
+    if (($cudaNow | Out-String).Trim() -ne '1') {
+      Step 'Installing official CUDA-enabled PyTorch for NVIDIA'
+      & $python -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu128
+      if ($LASTEXITCODE -ne 0) {
+        Write-Host 'CUDA 12.8 package install failed; trying CUDA 12.6...' -ForegroundColor Yellow
+        & $python -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu126
+      }
+    }
+  }
   Step 'Detecting NVIDIA CUDA'
   $env:YOLO_MODEL_PATH = 'models\best.pt'
   $env:YOLO_IMGSZ = '512'
