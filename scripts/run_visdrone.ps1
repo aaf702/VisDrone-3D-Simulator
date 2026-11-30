@@ -35,59 +35,46 @@ try {
   Step 'VisDrone 3D - Local launcher'
   if (-not (Test-Path $requirements)) { Fail 'ملف requirements-local.txt غير موجود. تأكد أنك داخل مجلد المشروع الصحيح.' }
   if (-not (Test-Path $python)) {
-    $pythonExe = $null
-    $pythonPrefix = @()
-    $py = Get-Command py.exe -ErrorAction SilentlyContinue
-    if ($py) {
-      & $py.Source -3.11 --version *> $null
-      if ($LASTEXITCODE -eq 0) {
-        $pythonExe = $py.Source
-        $pythonPrefix = @('-3.11')
+    $venvCreated = $false
+    $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+    if ($launcher) {
+      Step 'Creating Python 3.11 environment with the Python launcher'
+      & $launcher.Source -3.11 -m venv $venv
+      if ($LASTEXITCODE -eq 0 -and (Test-Path $python)) { $venvCreated = $true }
+    }
+    if (-not $venvCreated) {
+      $candidate = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'
+      if (Test-Path $candidate) {
+        Step 'Creating Python 3.11 environment'
+        & $candidate -m venv $venv
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $python)) { $venvCreated = $true }
       }
     }
-    if (-not $pythonExe) {
-      $pythonCmd = Get-Command python.exe -ErrorAction SilentlyContinue
-      if ($pythonCmd) {
-        $candidateVersion = & $pythonCmd.Source -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>$null
-        if ($LASTEXITCODE -eq 0 -and $candidateVersion -eq '3.11') {
-          $pythonExe = $pythonCmd.Source
-        }
-      }
-    }
-    if (-not $pythonExe) {
+    if (-not $venvCreated) {
       $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
       if (-not $winget) { Fail 'Python 3.11 غير موجود وwinget غير متاح. ثبّت Python 3.11 مرة واحدة ثم أعد التشغيل.' }
       Step 'Installing Python 3.11 for the current Windows user'
       & $winget.Source install --id Python.Python.3.11 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
       if ($LASTEXITCODE -ne 0) { Fail 'تعذر تثبيت Python تلقائيًا عبر winget. ثبّت Python 3.11 ثم أعد التشغيل.' }
-      $py = Get-Command py.exe -ErrorAction SilentlyContinue
-      if ($py) {
-        & $py.Source -3.11 --version *> $null
-        if ($LASTEXITCODE -eq 0) {
-          $pythonExe = $py.Source
-          $pythonPrefix = @('-3.11')
-        }
-      }
-      if (-not $pythonExe) {
-        $pythonCmd = Get-Command python.exe -ErrorAction SilentlyContinue
-        if (-not $pythonCmd) {
-          foreach ($candidate in @(
-            (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'),
-            (Join-Path $env:ProgramFiles 'Python311\python.exe')
-          )) {
-            if (Test-Path $candidate) { $pythonCmd = [PSCustomObject]@{ Source = $candidate }; break }
-          }
-        }
-        if ($pythonCmd) {
-          $candidateVersion = & $pythonCmd.Source -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>$null
-          if ($LASTEXITCODE -eq 0 -and $candidateVersion -eq '3.11') { $pythonExe = $pythonCmd.Source }
-        }
+      $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+      if ($launcher) {
+        Step 'Creating Python 3.11 environment'
+        & $launcher.Source -3.11 -m venv $venv
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $python)) { $venvCreated = $true }
       }
     }
-    if (-not $pythonExe) { Fail 'لم أتمكن من العثور على Python 3.11 بعد التثبيت. أعد تشغيل Windows ثم حاول مرة أخرى.' }
-    Step 'Creating Python 3.11 environment'
-    & $pythonExe @pythonPrefix -m venv $venv
-    if ($LASTEXITCODE -ne 0) { Fail 'فشل إنشاء بيئة Python.' }
+    if (-not $venvCreated) {
+      $candidate = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'
+      if (-not (Test-Path $candidate)) {
+        $candidate = Join-Path $env:ProgramFiles 'Python311\python.exe'
+      }
+      if (Test-Path $candidate) {
+        Step 'Creating Python 3.11 environment'
+        & $candidate -m venv $venv
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $python)) { $venvCreated = $true }
+      }
+    }
+    if (-not $venvCreated) { Fail 'لم أتمكن من إنشاء بيئة Python 3.11. ثبّت Python 3.11 ثم أعد التشغيل.' }
   }
   Step 'Checking model weights'
   New-Item -ItemType Directory -Force -Path (Split-Path $model) | Out-Null
