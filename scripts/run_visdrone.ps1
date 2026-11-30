@@ -114,19 +114,31 @@ try {
     foreach ($asset in $manifest.sources) {
       $assetPath = Join-Path $assetDir $asset.file
       $valid = $false
+      $expectedAssetBytes = [long]$asset.bytes
+      $expectedAssetHash = [string]$asset.sha256
       if (Test-Path $assetPath) {
-        $item = Get-Item -LiteralPath $assetPath
-        $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
-        if ($item.Length -eq $asset.bytes -and $hash -eq $asset.sha256) { $valid = $true }
+        $existingAsset = Get-Item -LiteralPath $assetPath
+        $existingHash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
+        $sizeMatches = ($existingAsset.Length -eq $expectedAssetBytes)
+        $hashMatches = ($existingHash -eq $expectedAssetHash)
+        if ($sizeMatches -and $hashMatches) {
+          $valid = $true
+        }
       }
       if (-not $valid) {
         Write-Host "Downloading 3D asset: $($asset.file)"
         Invoke-WebRequest -Uri $asset.source -OutFile $assetPath
-        $item = Get-Item -LiteralPath $assetPath
-        $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
-        if ($item.Length -ne $asset.bytes -or $hash -ne $asset.sha256) {
+        $downloadedAsset = Get-Item -LiteralPath $assetPath
+        $downloadedHash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
+        $sizeMatches = ($downloadedAsset.Length -eq $expectedAssetBytes)
+        $hashMatches = ($downloadedHash -eq $expectedAssetHash)
+        if (-not $sizeMatches) {
           Remove-Item -LiteralPath $assetPath -Force -ErrorAction SilentlyContinue
-          Fail "تعذر التحقق من ملف المجسم: $($asset.file)"
+          Fail "حجم ملف المجسم غير صحيح: $($asset.file)"
+        }
+        if (-not $hashMatches) {
+          Remove-Item -LiteralPath $assetPath -Force -ErrorAction SilentlyContinue
+          Fail "بصمة ملف المجسم غير صحيحة: $($asset.file)"
         }
       }
     }
