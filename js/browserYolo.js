@@ -9,6 +9,18 @@ const CLASS_NAMES = [
 
 let runtimePromise;
 
+function configureWasm(ort) {
+  const base = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/';
+  ort.env.wasm.wasmPaths = base;
+  // GitHub Pages does not provide cross-origin isolation headers, so most
+  // visitors must use a single WASM thread. Avoid proxy workers here:
+  // they can fail to initialize in some mobile browsers.
+  ort.env.wasm.numThreads = globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
+    ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))
+    : 1;
+  ort.env.wasm.proxy = false;
+}
+
 async function loadRuntime() {
   if (!runtimePromise) {
     runtimePromise = (async () => {
@@ -16,17 +28,12 @@ async function loadRuntime() {
       try {
         if (!navigator.gpu) throw new Error('WebGPU is unavailable');
         const ort = await import(`${base}ort.webgpu.min.mjs`);
-        ort.env.wasm.wasmPaths = base;
+        configureWasm(ort);
         return { ort, provider: 'webgpu' };
-      } catch {
+      } catch (webgpuError) {
         const ort = await import(`${base}ort.min.mjs`);
-        ort.env.wasm.wasmPaths = base;
-        ort.env.wasm.numThreads = globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
-          ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))
-          : 1;
-        // Keep CPU/WASM work off the rendering thread where ORT supports it.
-        ort.env.wasm.proxy = true;
-        return { ort, provider: 'wasm' };
+        configureWasm(ort);
+        return { ort, provider: 'wasm', webgpuError };
       }
     })();
   }
@@ -42,13 +49,7 @@ export async function createBrowserYoloDetector(onStatus = () => {}) {
   let session;
   let activeProvider = provider;
   try {
-    if (provider === 'wasm') {
-      ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/';
-      ort.env.wasm.numThreads = globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
-        ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))
-        : 1;
-      ort.env.wasm.proxy = true;
-    }
+    if (provider === 'wasm') configureWasm(ort);
     session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: [provider],
       graphOptimizationLevel: 'all',
@@ -57,11 +58,7 @@ export async function createBrowserYoloDetector(onStatus = () => {}) {
   } catch (error) {
     if (provider !== 'webgpu') throw error;
     onStatus('هذا المتصفح لا يدعم WebGPU؛ جارٍ استخدام المعالج…');
-    ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/';
-    ort.env.wasm.numThreads = globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
-      ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))
-      : 1;
-    ort.env.wasm.proxy = true;
+    configureWasm(ort);
     session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all'
@@ -85,13 +82,9 @@ export async function createBrowserYoloDetector(onStatus = () => {}) {
     await session.run({ [labels[0]]: tensor });
   } catch (error) {
     if (activeProvider !== 'webgpu') throw error;
-    await session.release();
-    onStatus('تعذر تهيئة WebGPU؛ جارٍ استخدام WASM…');
-    ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/';
-    ort.env.wasm.numThreads = globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
-      ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))
-      : 1;
-    ort.env.wasm.proxy = true;
+    try { await session.release(); } catch { /* Continue with the CPU fallback. */ }
+    onStatus('تعذر تشغيل WebGPU؛ جارٍ استخدام المعالج (WASM)…');
+    configureWasm(ort);
     session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all',
