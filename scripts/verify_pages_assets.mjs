@@ -17,10 +17,15 @@ async function requireFile(relative, minBytes = 1) {
   return absolute;
 }
 
-await requireFile('index.html');
+const html = await readFile(await requireFile('index.html'), 'utf8');
+await requireFile('css/style.css');
+await requireFile('js/main.js');
+await requireFile('js/inference.js');
 await requireFile('js/browserYolo.js');
 await requireFile('models/best.onnx', 1_000_000);
-await requireFile('downloads/VisDrone3D-Setup.exe', 10_000);
+if (/app-download-link|VisDrone3D-Setup\\.exe/i.test(html)) {
+  throw new Error('The public website must not expose the retired desktop installer.');
+}
 if (references.length !== 9 || new Set(references).size !== 9) {
   throw new Error(`Expected nine unique GLB references; found ${new Set(references).size}`);
 }
