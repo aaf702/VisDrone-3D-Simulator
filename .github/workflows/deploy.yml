@@ -1,4 +1,4 @@
-name: Build desktop EXE and deploy simulator to GitHub Pages
+name: Build and deploy VisDrone 3D website
 
 on:
   push:
@@ -12,71 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows-installer:
-    runs-on: windows-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-      - name: Set up Python for desktop EXE
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-          cache: pip
-      - name: Validate startup script with Windows PowerShell 5.1
-        shell: powershell
-        run: |
-          $tokens = $null
-          $parseErrors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/run_visdrone.ps1'), [ref]$tokens, [ref]$parseErrors) | Out-Null
-          if ($parseErrors.Count -gt 0) {
-            foreach ($parseError in $parseErrors) {
-              Write-Host ("Parse error at line {0}, column {1}: {2}" -f $parseError.Extent.StartLineNumber, $parseError.Extent.StartColumnNumber, $parseError.Message)
-              Write-Host $parseError.Extent.Text
-            }
-            throw ("scripts/run_visdrone.ps1 has {0} PowerShell 5.1 parse error(s)." -f $parseErrors.Count)
-          }
-          $scriptAst = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/run_visdrone.ps1'), [ref]$tokens, [ref]$parseErrors)
-          $blobFunction = $scriptAst.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'GitBlobSha' }, $true)
-          if (-not $blobFunction) { throw 'GitBlobSha function was not found.' }
-          . ([scriptblock]::Create($blobFunction.Extent.Text))
-          $fixturePath = Join-Path $env:TEMP 'visdrone-git-blob-sha-fixture.txt'
-          [System.IO.File]::WriteAllText($fixturePath, "hello world`n", [System.Text.Encoding]::ASCII)
-          try {
-            $fixtureHash = GitBlobSha $fixturePath
-            if ($fixtureHash -ne '3b18e512dba79e4c8300dd08aeb37f8e728b8dad') {
-              throw "GitBlobSha test failed. Actual hash: $fixtureHash"
-            }
-          } finally {
-            Remove-Item -LiteralPath $fixturePath -Force -ErrorAction SilentlyContinue
-          }
-          Write-Host 'Startup script parsing and Git blob SHA-1 test passed.'
-      - name: Build VisDrone3D.exe
-        shell: pwsh
-        run: |
-          python -m compileall -q desktop/visdrone_app.py
-          ./desktop/build_windows.ps1
-      - name: Install Inno Setup
-        run: choco install innosetup --no-progress --yes
-      - name: Build Windows installer
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          & $compiler '/DAppVersion=1.1.0' '/Odist' 'installer\VisDrone3D.iss'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path 'dist\VisDrone3D-Setup.exe')) { throw 'Installer EXE was not created.' }
-      - name: Store Windows installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: visdrone-windows-installer
-          path: dist/VisDrone3D-Setup.exe
-          if-no-files-found: error
-          retention-days: 1
-
   build:
-    needs: windows-installer
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -104,12 +40,7 @@ jobs:
           touch _site/.nojekyll
       - name: Download and verify pinned Phase 19 model assets
         run: node scripts/prepare_pages_assets.mjs _site
-      - name: Add Windows installer to Pages download
-        uses: actions/download-artifact@v4
-        with:
-          name: visdrone-windows-installer
-          path: _site/downloads
-      - name: Verify model URLs, original GLBs, checksums, and deployed files
+      - name: Verify website files, model, GLBs, and checksums
         run: node scripts/verify_pages_assets.mjs _site
       - name: Store verified site artifact
         uses: actions/upload-artifact@v4
