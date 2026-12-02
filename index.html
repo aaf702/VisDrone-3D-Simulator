@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#080f19" />
-  <title>VisDrone 3D | AI Drone Simulator</title>
+  <meta name="description" content="محاكي درون ثلاثي الأبعاد يعمل مباشرة في المتصفح، مع رؤية حاسوبية باستخدام YOLO وتحكم بصري تفاعلي." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VisDrone 3D — محاكي الدرون الذكي" />
+  <meta property="og:description" content="استكشف المدينة ثلاثية الأبعاد، تحكم بالدرون، وشغّل الرؤية الحاسوبية مباشرة داخل المتصفح." />
+  <meta property="og:url" content="https://aaf702.github.io/VisDrone-3D-Simulator/" />
+  <link rel="canonical" href="https://aaf702.github.io/VisDrone-3D-Simulator/" />
+  <title>VisDrone 3D | محاكي الدرون الذكي</title>
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
@@ -13,12 +19,11 @@
       <div class="brand-mark">V</div>
       <div>
         <div class="brand">VISDRONE <span>3D</span></div>
-        <div class="subtitle">AI DRONE SIMULATION PLATFORM</div>
+        <div class="subtitle">BROWSER-BASED DRONE SIMULATOR</div>
       </div>
     </div>
     <div class="topbar-right">
-      <a class="app-download-link" href="./downloads/VisDrone3D-Setup.exe" download>تحميل التطبيق لويندوز</a>
-      <div class="stage-pill"><span class="pulse"></span> معاينة مباشرة · تحكم يدوي بالدرون</div>
+      <div class="stage-pill"><span class="pulse"></span> محاكاة مباشرة · الذكاء الاصطناعي داخل المتصفح</div>
       <div class="system-pill"><span class="system-dot"></span> SIMULATION RUNNING</div>
     </div>
   </header>
@@ -92,7 +97,7 @@
 
       <section class="panel-card ai-card">
         <div class="card-heading"><h2>الرؤية الحاسوبية</h2><span class="tiny-label">YOLO11S + TRACKER</span></div>
-        <div class="ai-status"><i id="ai-status-lamp" data-state="connecting"></i><span id="ai-status-text">جارٍ الاتصال بخادم Python…</span></div>
+        <div class="ai-status"><i id="ai-status-lamp" data-state="connecting"></i><span id="ai-status-text">جاهز لتحميل نموذج YOLO داخل المتصفح</span></div>
         <div class="ai-metrics">
           <div><strong id="ai-count">0</strong><span>اكتشافات YOLO</span></div>
           <div><strong id="ai-latency">—</strong><span>زمن الاستدلال</span></div>
@@ -101,7 +106,7 @@
           <div><strong id="ai-provider">—</strong><span>المعالج</span></div>
         </div>
         <div class="tracker-metrics"><div><strong id="tracked-count">0</strong><span>مسارات نشطة</span></div></div>
-        <button id="ai-toggle" class="ai-toggle">تشغيل YOLO + ByteTrack</button>
+        <button id="ai-toggle" class="ai-toggle">تشغيل YOLO + التتبع</button>
         <div id="selected-target" class="selected-target">لم يتم اختيار هدف بعد</div>
         <div id="detections-list" class="detections-list"><div class="detection-empty">شغّل الكشف والتتبع لعرض الأهداف</div></div>
         <p class="phase-note">انقر مباشرة على صندوق الهدف في صورة الكاميرا ليتم اختياره ويبدأ IBVS تلقائيًا. ويمكنك أيضًا اختيار ID من القائمة ثم تفعيل المتابعة يدويًا.</p>
@@ -132,7 +137,7 @@
     </aside>
   </main>
 
-  <footer class="app-footer"><span>VISDRONE 3D <b>·</b> PROTOTYPE</span><span>LIVE DEMO · BROWSER YOLO + DRONE SIMULATION</span><span>THREE.JS SIMULATION</span></footer>
+  <footer class="app-footer"><span>VISDRONE 3D <b>·</b> BROWSER SIMULATOR</span><span>LIVE DEMO · BROWSER YOLO + DRONE SIMULATION</span><span>THREE.JS SIMULATION</span></footer>
 
   <script type="importmap">
     {
