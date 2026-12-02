@@ -23,7 +23,7 @@ await requireFile('js/main.js');
 await requireFile('js/inference.js');
 await requireFile('js/browserYolo.js');
 await requireFile('models/best.onnx', 1_000_000);
-if (/app-download-link|VisDrone3D-Setup\\.exe/i.test(html)) {
+if (/app-download-link|VisDrone3D-Setup\.exe|تحميل التطبيق لويندوز/i.test(html)) {
   throw new Error('The public website must not expose the retired desktop installer.');
 }
 if (references.length !== 9 || new Set(references).size !== 9) {
