@@ -1,4 +1,6 @@
 const MODEL_URL = './models/best.onnx';
+// Bump this suffix only when the exported ONNX weights change.
+const MODEL_CACHE_NAME = 'visdrone-yolo-model-v1';
 // best.onnx is exported with a fixed 512x512 input. Keep this exact shape;
 // changing it would require re-exporting the model and can change accuracy.
 const MODEL_SIZE = 512;
@@ -21,6 +23,52 @@ function configureWasm(ort) {
   ort.env.wasm.proxy = false;
 }
 
+async function loadModelBytes(onStatus) {
+  const modelUrl = new URL(MODEL_URL, document.baseURI).href;
+  const request = new Request(modelUrl);
+  let cache = null;
+
+  // CacheStorage avoids downloading the full model again on later visits.
+  // It is optional: private modes or storage restrictions fall back to fetch.
+  if (typeof caches !== 'undefined') {
+    try {
+      cache = await caches.open(MODEL_CACHE_NAME);
+    } catch (error) {
+      console.warn('[VisDrone YOLO] Model cache is unavailable; using network cache.', error);
+    }
+  }
+
+  let response = null;
+  if (cache) {
+    try {
+      response = await cache.match(request);
+    } catch (error) {
+      console.warn('[VisDrone YOLO] Could not read the model cache.', error);
+    }
+  }
+
+  const fromCache = Boolean(response);
+  if (response) {
+    onStatus('تم العثور على نموذج YOLO محفوظ على الجهاز…');
+  } else {
+    onStatus('جارٍ تنزيل نموذج YOLO لأول مرة…');
+    response = await fetch(request, { cache: 'force-cache' });
+    if (!response.ok) throw new Error(`تعذر تنزيل نموذج YOLO (${response.status})`);
+
+    if (cache) {
+      try {
+        await cache.put(request, response.clone());
+      } catch (error) {
+        // A full or restricted cache must never prevent inference from starting.
+        console.warn('[VisDrone YOLO] Could not persist the model; continuing.', error);
+      }
+    }
+  }
+
+  if (!response.ok) throw new Error(`تعذر قراءة نموذج YOLO (${response.status})`);
+  return { bytes: await response.arrayBuffer(), fromCache };
+}
+
 async function loadRuntime() {
   if (!runtimePromise) {
     runtimePromise = (async () => {
@@ -41,13 +89,22 @@ async function loadRuntime() {
 }
 
 export async function createBrowserYoloDetector(onStatus = () => {}) {
+  const totalStartedAt = performance.now();
+  onStatus('جارٍ تجهيز محرك ONNX Runtime…');
+  const runtimeStartedAt = performance.now();
   const { ort, provider } = await loadRuntime();
-  onStatus('جارٍ تحميل نموذج YOLO إلى المتصفح…');
-  const model = await fetch(MODEL_URL, { cache: 'force-cache' });
-  if (!model.ok) throw new Error(`تعذر تنزيل نموذج YOLO (${model.status})`);
-  const modelBytes = await model.arrayBuffer();
+  const runtimeMs = performance.now() - runtimeStartedAt;
+
+  const modelStartedAt = performance.now();
+  const { bytes: modelBytes, fromCache } = await loadModelBytes(onStatus);
+  const modelMs = performance.now() - modelStartedAt;
+
   let session;
   let activeProvider = provider;
+  onStatus(provider === 'webgpu'
+    ? 'جارٍ تهيئة جلسة YOLO على WebGPU…'
+    : 'جارٍ تهيئة جلسة YOLO على CPU / WASM…');
+  const sessionStartedAt = performance.now();
   try {
     if (provider === 'wasm') configureWasm(ort);
     session = await ort.InferenceSession.create(modelBytes, {
@@ -57,14 +114,16 @@ export async function createBrowserYoloDetector(onStatus = () => {}) {
     });
   } catch (error) {
     if (provider !== 'webgpu') throw error;
-    onStatus('هذا المتصفح لا يدعم WebGPU؛ جارٍ استخدام المعالج…');
+    onStatus('تعذر إنشاء جلسة WebGPU؛ جارٍ استخدام المعالج…');
     configureWasm(ort);
     session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all'
+      graphOptimizationLevel: 'all',
+      enableCpuMemArena: true
     });
     activeProvider = 'wasm';
   }
+  const sessionMs = performance.now() - sessionStartedAt;
 
   const inputCanvas = document.createElement('canvas');
   inputCanvas.width = MODEL_SIZE;
@@ -76,14 +135,16 @@ export async function createBrowserYoloDetector(onStatus = () => {}) {
   input.fill(114 / 255);
   const tensor = new ort.Tensor('float32', input, [1, 3, MODEL_SIZE, MODEL_SIZE]);
 
-  // Pay one-time kernel/allocator setup during model loading, not on the first
-  // live frame. If WebGPU fails at first execution, retry on WASM.
+  // Run one warm-up before enabling live detection to pay one-time GPU setup
+  // during loading instead of charging it to the first displayed inference.
+  onStatus('جارٍ إحماء نموذج YOLO قبل بدء الكشف…');
+  const warmupStartedAt = performance.now();
   try {
     await session.run({ [labels[0]]: tensor });
   } catch (error) {
     if (activeProvider !== 'webgpu') throw error;
     try { await session.release(); } catch { /* Continue with the CPU fallback. */ }
-    onStatus('تعذر تشغيل WebGPU؛ جارٍ استخدام المعالج (WASM)…');
+    onStatus('تعذر تشغيل WebGPU؛ جارٍ إعادة التهيئة على CPU / WASM…');
     configureWasm(ort);
     session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: ['wasm'],
@@ -91,8 +152,20 @@ export async function createBrowserYoloDetector(onStatus = () => {}) {
       enableCpuMemArena: true
     });
     activeProvider = 'wasm';
-    await session.run({ [labels[0]]: tensor });
+    await session.run({ [session.inputNames[0]]: tensor });
   }
+  const warmupMs = performance.now() - warmupStartedAt;
+  const totalLoadMs = performance.now() - totalStartedAt;
+  console.info('[VisDrone YOLO] Ready', {
+    provider: activeProvider,
+    modelSource: fromCache ? 'CacheStorage' : 'network',
+    runtimeMs: Math.round(runtimeMs),
+    modelMs: Math.round(modelMs),
+    sessionMs: Math.round(sessionMs),
+    warmupMs: Math.round(warmupMs),
+    totalMs: Math.round(totalLoadMs)
+  });
+  onStatus(`YOLO جاهز · ${activeProvider === 'webgpu' ? 'WebGPU' : 'CPU / WASM'} · ${fromCache ? 'من التخزين المحلي' : 'تم تنزيل النموذج'} · ${(totalLoadMs / 1000).toFixed(1)} ث`);
 
   return {
     provider: activeProvider === 'webgpu' ? 'WebGPU' : 'CPU / WASM',
