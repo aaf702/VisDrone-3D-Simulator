@@ -269,20 +269,20 @@ export function createVehicles(scene, modelAssets = null) {
   // All traffic follows two concentric lanes around the city. The lanes travel
   // in opposite directions to preserve separation and simplify detection views.
   const vehicleDeck = [
-    ['car', 'sedan', 0xc94a42], ['car', 'suv', 0x4b83b8], ['van', null, 0xd2a64b],
-    ['car', 'hatchback', 0x8b9b56], ['bus', null, 0x477d9c], ['car', 'sedan', 0x4f9874],
-    ['motor', null, 0xb94b3f], ['truck', null, 0xc47d45], ['bicycle', null, 0x3f7b9f],
-    ['van', null, 0xb9c0c3]
+    ['car', 'sedan', 0xc94a42], ['car', 'suv', 0x4b83b8],
+    ['van', null, 0xd2a64b], ['car', 'hatchback', 0x8b9b56],
+    ['car', 'sedan', 0x171a1e, true], ['car', 'sedan', 0x4f9874],
+    ['car', 'suv', 0xb9c2c8, true], ['van', null, 0xb9c0c3]
   ];
   const vehicleSpecs = [];
   for (let lane = 0; lane < 2; lane += 1) {
     for (let index = 0; index < vehicleDeck.length; index += 1) {
-      const [type, variant, color] = vehicleDeck[index];
+      const [type, variant, color, proceduralOnly] = vehicleDeck[index];
       const radius = lane === 0 ? 80 : 72;
       const direction = lane === 0 ? 1 : -1;
       const angle = (index / vehicleDeck.length) * Math.PI * 2 + (lane ? Math.PI / vehicleDeck.length : 0);
       const baseSpeed = type === 'bus' || type === 'truck' ? 2.45 : type === 'motor' ? 3.35 : type === 'bicycle' ? 1.65 : 2.9;
-      vehicleSpecs.push({ type, variant, color, radius, angle, startAngle: angle, speed: baseSpeed + (index % 3) * .12, direction, lane });
+      vehicleSpecs.push({ type, variant, color, proceduralOnly, radius, angle, startAngle: angle, speed: baseSpeed + (index % 3) * .12, direction, lane });
     }
   }
 
@@ -305,7 +305,7 @@ export function createVehicles(scene, modelAssets = null) {
     const modelKey = spec.type === 'car'
       ? (spec.variant === 'suv' ? 'estateCar' : (spec.variant === 'hatchback' ? 'rallyCar' : 'car'))
       : (spec.type === 'van' ? 'van' : (spec.type === 'bus' ? 'bus' : (spec.type === 'truck' ? 'truck' : null)));
-    if (modelAssets && modelKey) {
+    if (modelAssets && modelKey && !spec.proceduralOnly) {
       const targetFit = ['car', 'estateCar', 'rallyCar'].includes(modelKey)
         ? { width: 2.02, height: 1.8, depth: 4.65 }
         : modelKey === 'van'
@@ -333,10 +333,10 @@ export function createVehicles(scene, modelAssets = null) {
   ];
   const personSpecs = [];
   for (let lane = 0; lane < 2; lane += 1) {
-    for (let index = 0; index < 9; index += 1) {
+    for (let index = 0; index < 11; index += 1) {
       const radius = lane === 0 ? 93 : 101.5;
       const direction = lane === 0 ? 1 : -1;
-      const angle = (index / 9) * Math.PI * 2 + (lane ? Math.PI / 9 : 0);
+      const angle = (index / 11) * Math.PI * 2 + (lane ? Math.PI / 11 : 0);
       personSpecs.push({
         radius, angle, startAngle: angle, direction,
         color: personColors[(index + lane * 5) % personColors.length],
