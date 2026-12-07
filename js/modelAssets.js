@@ -100,11 +100,55 @@ export function createModelAssetLibrary(renderer, onStatus = () => {}) {
     return root;
   }
 
+  function applyPaintColor(root, colorHex) {
+    const paintParts = /paint|body|exterior|shell|bonnet|hood|boot|trunk|door|fender|bumper|quarter/i;
+    const protectedParts = /glass|window|windshield|windscreen|wheel|tire|tyre|rim|chrome|grille|seat|interior|steering|brake|exhaust|lamp|light|lens|indicator|mirror|rubber|plastic|trim|badge|plate|number/i;
+    const clonedMaterials = new Map();
+    let recolored = 0;
+
+    function nodePathName(object) {
+      const names = [];
+      for (let current = object; current; current = current.parent) {
+        if (current.name) names.push(current.name);
+      }
+      return names.join(' ').toLowerCase();
+    }
+
+    function recolorMaterial(material, partName) {
+      if (!material) return material;
+      const materialName = (material.name || '').toLowerCase();
+      if (protectedParts.test(materialName) || protectedParts.test(partName)) return material;
+      if (!paintParts.test(materialName) && !paintParts.test(partName)) return material;
+
+      if (!clonedMaterials.has(material)) {
+        const clone = material.clone();
+        if (clone.color) clone.color.setHex(colorHex);
+        clone.needsUpdate = true;
+        clonedMaterials.set(material, clone);
+      }
+      recolored += 1;
+      return clonedMaterials.get(material);
+    }
+
+    root.traverse((object) => {
+      if (!object.isMesh || !object.material) return;
+      const partName = nodePathName(object);
+      object.material = Array.isArray(object.material)
+        ? object.material.map((material) => recolorMaterial(material, partName))
+        : recolorMaterial(object.material, partName);
+    });
+
+    if (!recolored) {
+      console.warn('[VisDrone 3D] No named paint material found for vehicle color override:', colorHex.toString(16));
+    }
+  }
+
   function attachModel(group, key, fit = {}, options = {}) {
     const attachment = load(key).then((gltf) => {
       // SkeletonUtils is required for independent animated pedestrian rigs.
       const modelRoot = cloneSkeleton(gltf.scene);
       fitModel(modelRoot, fit);
+      if (Number.isInteger(options.paintColor)) applyPaintColor(modelRoot, options.paintColor);
       modelRoot.traverse((object) => {
         if (object.isMesh) {
           // Moving actors do not cast dynamic shadows. The city shadow map is
