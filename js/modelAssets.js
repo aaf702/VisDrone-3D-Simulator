@@ -9,8 +9,6 @@ const MODEL_URLS = {
   estateCar: './assets/models/family_estate_car_lod2.glb',
   rallyCar: './assets/models/rally_car_lod2.glb',
   van: './assets/models/delivery_van_lod2.glb',
-  bus: './assets/models/city_bus_lod2.glb',
-  truck: './assets/models/tow_truck_lod2.glb',
   personA: './assets/models/casual_walker_lod2.glb',
   personB: './assets/models/hiker_lod2.glb',
   drone: './assets/models/quadcopter.glb'
