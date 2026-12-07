@@ -1,6 +1,9 @@
-# Phase 19 model assets
+# 3D Model Assets
 
-These are the nine original GLB files referenced by `js/modelAssets.js`. Their exact source URLs, byte sizes, licenses, and SHA-256 values are recorded in [PHASE19_ASSET_MANIFEST.json](./PHASE19_ASSET_MANIFEST.json); source pages and license notes are in [SOURCES.md](./SOURCES.md). The GitHub Pages build downloads each pinned file and verifies it before adding the GLBs to the published artifact.
+The simulator references nine GLB files through \`js/modelAssets.js\`. Their source URLs, licenses, expected byte sizes, and SHA-256 hashes are recorded in [PHASE19_ASSET_MANIFEST.json](./PHASE19_ASSET_MANIFEST.json). See [SOURCES.md](./SOURCES.md) for the source and license notes.
 
-The eight Tevy models are published under CC0 1.0 on their individual model pages. The quadcopter is the original Innerscene model, also explicitly released under CC0/public domain. GitHub Pages serves the verified copies from the deployed site, so visitors do not depend on those source hosts at run time. A build stops if a pinned source is unavailable or its bytes no longer match the manifest.
+The website build downloads the exact files listed in the manifest and verifies each download before publishing the site. The local Windows launcher uses the same manifest to download missing files and validate existing copies.
 
+The eight Tevy models are listed as CC0 1.0 on their individual source pages. The quadcopter source is listed as CC0/public domain. The deployed website serves verified copies, so visitors do not depend on the original model hosts at runtime.
+
+The GLB binaries are excluded from Git to keep the repository small. They are retrieved when building the website or preparing a local installation.
