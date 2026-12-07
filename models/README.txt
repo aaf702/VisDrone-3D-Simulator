@@ -1,7 +1,7 @@
-النماذج
+Model files
 
-- أثناء نشر الموقع، يحوّل GitHub Actions النموذج العام `best.pt` إلى `best.onnx` داخل نسخة الموقع المنشورة.
-- نسخة خادم Python المحلية تستخدم `best.pt` أو مجلد `best_openvino_model/` من الجهاز.
-- ملفات الأوزان لا تُحفظ في هذا المستودع؛ مصدر `best.pt` هو المستودع العام VisDrone-Object-Detection-Tracking.
-- تم ضبط نسخة المتصفح على إدخال 512×512 مع NMS مدمج؛ أسماء الفئات الـ11 محفوظة في `js/browserYolo.js`.
-
+- During website deployment, GitHub Actions downloads the public \`best.pt\` model and exports it to \`best.onnx\` for browser inference.
+- The local Python backend uses \`best.pt\` or an OpenVINO model directory such as \`best_openvino_model/\`.
+- Model weights are not committed to this repository. The public source is the VisDrone Object Detection and Tracking repository:
+  https://github.com/aaf702/VisDrone-Object-Detection-Tracking
+- The browser model uses a 512×512 input with integrated NMS. The 11 class names are defined in \`js/browserYolo.js\`.

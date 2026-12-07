@@ -1,4 +1,0 @@
-VISDRONE – PRE-PHASE 16 VISUAL ROLLBACK
-
-Restores the six frontend files to the Phase 14 baseline matching the user's preferred screenshot.
-No backend, model, ByteTrack, IBVS, Target Recovery, runtime, or configuration files are included.
