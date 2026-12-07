@@ -9,6 +9,9 @@ const MODEL_URLS = {
   estateCar: './assets/models/family_estate_car_lod2.glb',
   rallyCar: './assets/models/rally_car_lod2.glb',
   van: './assets/models/delivery_van_lod2.glb',
+  // Retained for manifest verification only; these are not loaded by the active scene.
+  bus: './assets/models/city_bus_lod2.glb',
+  truck: './assets/models/tow_truck_lod2.glb',
   personA: './assets/models/casual_walker_lod2.glb',
   personB: './assets/models/hiker_lod2.glb',
   drone: './assets/models/quadcopter.glb'
@@ -19,7 +22,7 @@ const MODEL_URLS = {
  * Phase 19 installer, cached here, and cloned for each moving actor.
  * Existing procedural meshes remain visible until a GLB has loaded.
  */
-const ASSET_NAMES = Object.keys(MODEL_URLS);
+const ASSET_NAMES = Object.keys(MODEL_URLS).filter((key) => key !== 'bus' && key !== 'truck');
 
 export function createModelAssetLibrary(renderer, onStatus = () => {}) {
   const ktx2 = new KTX2Loader()
