@@ -40,8 +40,8 @@ const cameraRenderer=makeRenderer(cameraContainer,{preserveDrawingBuffer:true,pi
 // Load the original CC0 GLB models; tracking, controls, camera and IBVS stay intact.
 const modelAssetStatus=document.getElementById('model-assets-status');
 const assetLabels={
-  car:'سيدان',estateCar:'سيارة Estate',rallyCar:'رالي',van:'فان',bus:'حافلة',
-  truck:'شاحنة',personA:'مشاة',personB:'مشاة إضافي',drone:'درون'
+  car:'سيدان',estateCar:'سيارة Estate',rallyCar:'رالي',van:'فان',
+  personA:'مشاة',personB:'مشاة إضافي',drone:'درون'
 };
 const modelAssets=createModelAssetLibrary(worldRenderer,(snapshot)=>{
   if(!modelAssetStatus)return;
@@ -57,7 +57,6 @@ const modelAssets=createModelAssetLibrary(worldRenderer,(snapshot)=>{
 const MODEL_URLS_FOR_STATUS={
   car:'assets/models/family_sedan_lod2.glb',estateCar:'assets/models/family_estate_car_lod2.glb',
   rallyCar:'assets/models/rally_car_lod2.glb',van:'assets/models/delivery_van_lod2.glb',
-  bus:'assets/models/city_bus_lod2.glb',truck:'assets/models/tow_truck_lod2.glb',
   personA:'assets/models/casual_walker_lod2.glb',personB:'assets/models/hiker_lod2.glb',drone:'assets/models/quadcopter.glb'
 };
 const actors=createVehicles(scene,modelAssets);
