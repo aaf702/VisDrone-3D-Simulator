@@ -277,12 +277,12 @@ export function createVehicles(scene, modelAssets = null) {
   const vehicleSpecs = [];
   for (let lane = 0; lane < 2; lane += 1) {
     for (let index = 0; index < vehicleDeck.length; index += 1) {
-      const [type, variant, color, proceduralOnly] = vehicleDeck[index];
+      const [type, variant, color, customPaint] = vehicleDeck[index];
       const radius = lane === 0 ? 80 : 72;
       const direction = lane === 0 ? 1 : -1;
       const angle = (index / vehicleDeck.length) * Math.PI * 2 + (lane ? Math.PI / vehicleDeck.length : 0);
       const baseSpeed = type === 'bus' || type === 'truck' ? 2.45 : type === 'motor' ? 3.35 : type === 'bicycle' ? 1.65 : 2.9;
-      vehicleSpecs.push({ type, variant, color, proceduralOnly, radius, angle, startAngle: angle, speed: baseSpeed + (index % 3) * .12, direction, lane });
+      vehicleSpecs.push({ type, variant, color, paintColor: customPaint ? color : null, radius, angle, startAngle: angle, speed: baseSpeed + (index % 3) * .12, direction, lane });
     }
   }
 
@@ -305,7 +305,7 @@ export function createVehicles(scene, modelAssets = null) {
     const modelKey = spec.type === 'car'
       ? (spec.variant === 'suv' ? 'estateCar' : (spec.variant === 'hatchback' ? 'rallyCar' : 'car'))
       : (spec.type === 'van' ? 'van' : (spec.type === 'bus' ? 'bus' : (spec.type === 'truck' ? 'truck' : null)));
-    if (modelAssets && modelKey && !spec.proceduralOnly) {
+    if (modelAssets && modelKey) {
       const targetFit = ['car', 'estateCar', 'rallyCar'].includes(modelKey)
         ? { width: 2.02, height: 1.8, depth: 4.65 }
         : modelKey === 'van'
@@ -314,6 +314,7 @@ export function createVehicles(scene, modelAssets = null) {
             ? { width: 2.75, height: 3.20, depth: 10.5 }
             : { width: 2.62, height: 2.85, depth: 8.40 };
       modelAssets.attachModel(model.group, modelKey, targetFit, {
+        paintColor: spec.paintColor,
         onReady: (modelRoot) => {
           const wheelNames = new Set(['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']);
           const found = [];
