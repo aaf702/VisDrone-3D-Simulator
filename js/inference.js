@@ -1,3 +1,5 @@
+import { createTrackClassState, updateTrackClassState } from './trackClassification.mjs';
+
 function setStatus(text, state = 'idle') {
   const label = document.getElementById('ai-status-text');
   const lamp = document.getElementById('ai-status-lamp');
@@ -538,7 +540,19 @@ function handleCameraSelection(event) {
     track.velocity.width = smooth(track.velocity.width, ((next[2] - next[0]) - (old[2] - old[0])) / dt);
     track.velocity.height = smooth(track.velocity.height, ((next[3] - next[1]) - (old[3] - old[1])) / dt);
     track.box = next.slice();
-    track.classId = item.class_id;
+
+    // Keep the public track label stable across occasional car/van/truck
+    // classification flips, while retaining the raw model result for voting.
+    const rawClassId = item.class_id;
+    const rawClassName = item.name || 'Object';
+    const stableClass = updateTrackClassState(track.classState, item, now);
+    track.classId = stableClass.classId;
+    track.className = stableClass.className;
+    item.model_class_id = rawClassId;
+    item.model_class_name = rawClassName;
+    item.class_id = stableClass.classId;
+    item.name = stableClass.className;
+    item.raw_name = stableClass.className;
     track.lastSeen = now;
   }
 
@@ -564,10 +578,19 @@ function handleCameraSelection(event) {
     }
     detections.forEach((item, index) => {
       if (usedDetections.has(index)) return;
+      const classState = createTrackClassState(item.class_id, item.name, item.conf, now);
       const track = {
-        id: nextBrowserTrackId++, box: item.xyxy.slice(), classId: item.class_id, lastSeen: now,
+        id: nextBrowserTrackId++,
+        box: item.xyxy.slice(),
+        classId: classState.classId,
+        className: classState.className,
+        classState,
+        lastSeen: now,
         velocity: { x: 0, y: 0, width: 0, height: 0 }
       };
+      item.class_id = classState.classId;
+      item.name = classState.className;
+      item.raw_name = classState.className;
       browserTracks.push(track);
       item.track_id = track.id;
     });
