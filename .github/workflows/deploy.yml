@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+      - name: Test browser track classification stability
+        run: node --test tests/track-classification.test.mjs
       - name: Set up Python for model export
         uses: actions/setup-python@v6
         with:
