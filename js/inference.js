@@ -1,4 +1,4 @@
-import { createTrackClassState, updateTrackClassState } from './trackClassification.mjs';
+import { createTrackClassState, updateTrackClassState } from './trackClassification.mjs?v=van-class-lock-20261208';
 
 function setStatus(text, state = 'idle') {
   const label = document.getElementById('ai-status-text');
@@ -552,7 +552,7 @@ function handleCameraSelection(event) {
     item.model_class_name = rawClassName;
     item.class_id = stableClass.classId;
     item.name = stableClass.className;
-    item.raw_name = stableClass.className;
+    item.raw_name = rawClassName;
     track.lastSeen = now;
   }
 
@@ -578,7 +578,9 @@ function handleCameraSelection(event) {
     }
     detections.forEach((item, index) => {
       if (usedDetections.has(index)) return;
-      const classState = createTrackClassState(item.class_id, item.name, item.conf, now);
+      const rawClassId = item.class_id;
+      const rawClassName = item.name || 'Object';
+      const classState = createTrackClassState(rawClassId, rawClassName, item.conf, now);
       const track = {
         id: nextBrowserTrackId++,
         box: item.xyxy.slice(),
@@ -588,9 +590,11 @@ function handleCameraSelection(event) {
         lastSeen: now,
         velocity: { x: 0, y: 0, width: 0, height: 0 }
       };
+      item.model_class_id = rawClassId;
+      item.model_class_name = rawClassName;
       item.class_id = classState.classId;
       item.name = classState.className;
-      item.raw_name = classState.className;
+      item.raw_name = rawClassName;
       browserTracks.push(track);
       item.track_id = track.id;
     });
