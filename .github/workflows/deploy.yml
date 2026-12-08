@@ -23,7 +23,6 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-          cache: pip
       - name: Export the public YOLO model for the browser
         run: |
           mkdir -p .model-build _site/models
