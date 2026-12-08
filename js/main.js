@@ -5,7 +5,7 @@ import { createVehicles } from './vehicles.js';
 import { createDrone } from './drone.js';
 import { createDroneCamera, createWorldCamera } from './camera.js';
 import { setupControls } from './controls.js';
-import { createInferenceClient } from './inference.js';
+import { createInferenceClient } from './inference.js?v=van-class-lock-20261208';
 import { createModelAssetLibrary } from './modelAssets.js';
 
 const worldContainer=document.getElementById('world-view');
