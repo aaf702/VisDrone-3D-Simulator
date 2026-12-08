@@ -1,1 +1,0 @@
-"""Visual-servoing controllers."""

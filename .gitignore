@@ -1,23 +1,11 @@
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-*.log
-backend_config.tmp
-diagnostics/
-.local-app/
-backups/
-backup_*/
-models/*
-!models/README.txt
+# Generated GitHub Pages build output
+_site/
+.model-build/
+
+# Local development tools
+node_modules/
+
+# Model binaries are generated or prepared by the website build
 *.pt
 *.onnx
 assets/models/*.glb
-assets/basis/basis_transcoder.js
-assets/basis/basis_transcoder.wasm
-node_modules/
-
-
-desktop/build/
-desktop/dist/
-desktop/__pycache__/
